@@ -17,8 +17,8 @@
         <span class="stat-value">{{ total_cards }}</span>
         <span class="stat-label">Cards Tracked</span>
     </div>
-    <div class="stat-card">
-        <span class="stat-value">{{ total_prices }}</span>
+    <div class="stat-card"{% if !total_prices_is_exact %} title="About {{ total_prices_exact }} (estimate, refreshed after each import)"{% endif %}>
+        <span class="stat-value">{% if !total_prices_is_exact %}≈{% endif %}{{ total_prices }}</span>
         <span class="stat-label">Price Points</span>
     </div>
     <div class="stat-card">

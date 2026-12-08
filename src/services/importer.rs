@@ -340,6 +340,11 @@ pub async fn import_from_scryfall(pool: &PgPool, batch_limit: usize) -> Result<u
     debug_assert_eq!(parsed, imported);
 
     // Refresh the materialized view for price movers
+    // Keeps planner statistics and the dashboard's row estimate current;
+    // autovacuum alone would only re-analyze after ~10% of the table changes.
+    log::info!("Analyzing price_history...");
+    crate::services::stats::analyze_price_history(pool).await?;
+
     log::info!("Refreshing price_changes view...");
     crate::services::movers::refresh(pool).await?;
 

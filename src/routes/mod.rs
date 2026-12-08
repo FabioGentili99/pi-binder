@@ -13,6 +13,7 @@ pub mod watchlist;
 
 use crate::currency::Currency;
 use crate::services::card_page;
+use crate::services::stats;
 use crate::services::collection::{fetch_lots, LotView, CONDITIONS};
 
 // ── Template structs ──────────────────────────────────────────────
@@ -20,8 +21,11 @@ use crate::services::collection::{fetch_lots, LotView, CONDITIONS};
 #[derive(Template)]
 #[template(path = "index.html")]
 struct IndexTemplate {
-    total_cards: i64,
-    total_prices: i64,
+    total_cards: String,
+    /// Approximate (planner estimate), e.g. "469k"
+    total_prices: String,
+    total_prices_exact: String,
+    total_prices_is_exact: bool,
     days_tracked: i64,
     top_gainers: Vec<MoverView>,
     top_losers: Vec<MoverView>,
@@ -100,17 +104,9 @@ pub async fn index(pool: web::Data<PgPool>, currency: web::Data<Currency>) -> Ac
         .await
         .unwrap_or((0,));
 
-    let total_prices: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM price_history")
-        .fetch_one(pool.get_ref())
-        .await
-        .unwrap_or((0,));
-
-    let days_tracked: (i64,) = sqlx::query_as(
-        "SELECT COUNT(DISTINCT recorded_at) FROM price_history",
-    )
-    .fetch_one(pool.get_ref())
-    .await
-    .unwrap_or((0,));
+    // Both stay cheap as price_history grows; see services::stats.
+    let (total_prices, total_prices_is_exact) = stats::price_points(pool.get_ref()).await.unwrap_or((0, true));
+    let days_tracked = stats::days_tracked(pool.get_ref()).await.unwrap_or(0);
 
     // Since the previous snapshot, in the collection currency.
     let mut query = MoversQuery::from_params(&MoversParams::default(), **currency);
@@ -123,9 +119,11 @@ pub async fn index(pool: web::Data<PgPool>, currency: web::Data<Currency>) -> Ac
     };
 
     let tmpl = IndexTemplate {
-        total_cards: total_cards.0,
-        total_prices: total_prices.0,
-        days_tracked: days_tracked.0,
+        total_cards: stats::thousands(total_cards.0),
+        total_prices: if total_prices_is_exact { stats::thousands(total_prices) } else { stats::approx(total_prices) },
+        total_prices_exact: stats::thousands(total_prices),
+        total_prices_is_exact,
+        days_tracked,
         top_gainers,
         top_losers,
         movers_caption,
