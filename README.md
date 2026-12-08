@@ -5,7 +5,8 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 ## Features
 
 - **Card search** — indexed substring search by card name, with typo-tolerant fallback ("lightening bolt" → Lightning Bolt)
-- **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with interactive chart
+- **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with a chart and 7-day moving average
+- **Card page extras** — all-time high/low, 7/30-day averages and 30-day change (USD + EUR), every printing with prices and copies owned, format legality, buy links for Cardmarket/TCGplayer
 - **Daily movers** — biggest price gainers and losers at a glance
 - **Collection tracking** — record owned cards (quantity, foil, condition, price paid), see current value, profit/loss and value over time in EUR or USD; CSV export
 - **Watchlist & price alerts** — watch cards and get notified (via [ntfy](https://ntfy.sh)) when a price crosses a target or moves sharply in a day
@@ -29,7 +30,8 @@ src/
 ├── services/
 │   ├── importer.rs      # Streaming Scryfall bulk data importer
 │   ├── alerts.rs        # Watchlist alert evaluation + ntfy notifications
-│   └── collection.rs    # Collection valuation, profit/loss, value history, CSV
+│   ├── collection.rs    # Collection valuation, profit/loss, value history, CSV
+│   └── card_page.rs     # Card page stats, moving average, printings, legality, buy links
 └── templates/           # Askama HTML templates
     ├── base.html
     ├── index.html
@@ -108,7 +110,7 @@ Edit `.env` (copied from `.env.example` during setup):
 | `BIND_ADDRESS` | `0.0.0.0:8080` | Server listen address |
 | `RUST_LOG` | `info` | Log level |
 | `IMPORT_BATCH_SIZE` | `0` | Max cards per import (0 = all) |
-| `COLLECTION_CURRENCY` | `USD` | `USD` (TCGplayer prices) or `EUR` (Cardmarket prices) for collection value and purchase prices |
+| `COLLECTION_CURRENCY` | `USD` | `USD` (TCGplayer prices) or `EUR` (Cardmarket prices) for collection value, purchase prices and the card page chart |
 | `NTFY_URL` | *(unset)* | ntfy topic URL for price alert push notifications, e.g. `https://ntfy.sh/<long-random-topic>`. Unset = alerts only shown on `/watchlist` |
 | `NTFY_TOKEN` | *(unset)* | Access token, if the ntfy topic is protected |
 | `PUBLIC_BASE_URL` | *(unset)* | e.g. `http://raspberrypi.local:8080`; tapping a notification opens the watchlist |
