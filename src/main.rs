@@ -24,12 +24,24 @@ enum Commands {
         #[arg(short, long, default_value_t = 0)]
         limit: usize,
     },
-    /// Run database migrations
-    Migrate,
+    /// Apply pending database migrations
+    Migrate {
+        /// Only list migrations and whether they are applied
+        #[arg(long)]
+        status: bool,
+    },
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() {
+    // Print errors with Display (readable message) rather than Debug.
+    if let Err(e) = run().await {
+        eprintln!("Error: {e}");
+        std::process::exit(1);
+    }
+}
+
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
     env_logger::init();
 
@@ -40,7 +52,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pool = db::create_pool(&database_url).await?;
 
     match cli.command.unwrap_or(Commands::Serve) {
-        Commands::Migrate => {
+        Commands::Migrate { status: true } => {
+            db::print_migration_status(&pool).await?;
+        }
+        Commands::Migrate { status: false } => {
             log::info!("Running migrations...");
             db::run_migrations(&pool).await?;
             log::info!("Migrations complete.");

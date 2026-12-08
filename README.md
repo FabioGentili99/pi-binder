@@ -16,7 +16,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 ```
 src/
 ├── main.rs              # CLI entry: serve | import | migrate
-├── db/mod.rs            # Pool creation, migration runner
+├── db/mod.rs            # Pool creation, embedded migrations (sqlx)
 ├── models/mod.rs        # DB models + Scryfall API types
 ├── routes/mod.rs        # Actix-web handlers (index, search, card, movers)
 ├── services/
@@ -117,10 +117,23 @@ Edit `.env` (copied from `.env.example` during setup):
 
 The project is structured for future deck-building features:
 
-1. **Database**: The schema includes placeholder comments for `decks` and `deck_cards` tables. Add a new migration file in `migrations/`.
+1. **Database**: The schema includes placeholder comments for `decks` and `deck_cards` tables. Add a new migration file in `migrations/` (see [Database migrations](#database-migrations)).
 2. **Routes**: Add new handler functions in `src/routes/` and wire them in `main.rs`.
 3. **Models**: Extend `src/models/mod.rs` with new structs.
 4. **Templates**: Add new `.html` files in `src/templates/`. The `base.html` navbar can be extended with new links.
+
+## Database migrations
+
+Schema changes live in `migrations/` as `NNN_description.sql` files and are embedded into the binary at build time. Pending migrations are applied automatically when `serve` or `import` starts, or explicitly:
+
+```bash
+./target/release/mtg-price-tracker migrate           # apply pending migrations
+./target/release/mtg-price-tracker migrate --status  # list applied / pending
+```
+
+Applied versions and their checksums are recorded in the `_sqlx_migrations` table, so each file runs exactly once. **Never edit a migration that has already been applied** (startup will fail with a checksum error): add a new numbered file instead. Remember to rebuild after adding a migration.
+
+Databases created before migration tracking existed are picked up automatically: `001_initial_schema.sql` only uses `IF NOT EXISTS`, so it is re-run harmlessly once and then recorded.
 
 ## Scryfall Attribution
 
