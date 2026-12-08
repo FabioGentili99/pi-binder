@@ -1,0 +1,427 @@
+/* ── Reset & Base ─────────────────────────────── */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --bg: #0c0c0e;
+    --bg-card: #141418;
+    --bg-hover: #1a1a20;
+    --border: #222228;
+    --text: #d4d4d8;
+    --text-dim: #71717a;
+    --accent: #00c878;
+    --gain: #22c55e;
+    --loss: #ef4444;
+    --radius: 6px;
+    --font: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+}
+
+html { font-size: 15px; }
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; height: auto; }
+
+/* ── Navigation ──────────────────────────────── */
+.nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+.nav-brand {
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: -0.03em;
+}
+.nav-links { display: flex; gap: 1.5rem; }
+.nav-links a {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--text); text-decoration: none; }
+
+/* ── Layout ──────────────────────────────────── */
+.container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+    flex: 1;
+}
+
+/* ── Hero ─────────────────────────────────────── */
+.hero { text-align: center; margin-bottom: 2.5rem; }
+.hero h1 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--text);
+    margin-bottom: 0.3rem;
+}
+.subtitle {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    margin-bottom: 1.5rem;
+}
+
+/* ── Search Bar ──────────────────────────────── */
+.search-bar {
+    display: flex;
+    max-width: 520px;
+    margin: 0 auto;
+}
+.search-bar input {
+    flex: 1;
+    padding: 0.7rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-right: none;
+    border-radius: var(--radius) 0 0 var(--radius);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+}
+.search-bar input:focus { border-color: var(--accent); }
+.search-bar button {
+    padding: 0.7rem 1.4rem;
+    background: var(--accent);
+    border: none;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: #000;
+    font-family: var(--font);
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: opacity 0.2s;
+}
+.search-bar button:hover { opacity: 0.85; }
+
+/* ── Stats Row ───────────────────────────────── */
+.stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+}
+.stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.2rem;
+    text-align: center;
+}
+.stat-value {
+    display: block;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.03em;
+}
+.stat-label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-top: 0.2rem;
+}
+
+/* ── Section Titles ──────────────────────────── */
+.section-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.02em;
+}
+.section-title.up { border-color: var(--gain); }
+.section-title.down { border-color: var(--loss); }
+
+section { margin-bottom: 2.5rem; }
+
+/* ── Card Grid ───────────────────────────────── */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 0.8rem;
+}
+
+/* ── Mover Card ──────────────────────────────── */
+.mover-card {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.8rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: background 0.2s, border-color 0.2s;
+    color: var(--text);
+}
+.mover-card:hover {
+    background: var(--bg-hover);
+    text-decoration: none;
+    border-color: #333;
+}
+.mover-card img {
+    width: 52px;
+    height: auto;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+.mover-info { min-width: 0; }
+.mover-info strong {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.9rem;
+}
+.price-change {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 0.2rem;
+}
+.badge {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.badge.gain { background: rgba(34,197,94,0.15); color: var(--gain); }
+.badge.loss { background: rgba(239,68,68,0.15); color: var(--loss); }
+
+.set-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.05);
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    letter-spacing: 0.04em;
+}
+
+/* ── Search Results ──────────────────────────── */
+.result-count {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+}
+.empty-state {
+    text-align: center;
+    color: var(--text-dim);
+    padding: 3rem 1rem;
+    font-size: 0.95rem;
+}
+
+.result-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding: 0.8rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    transition: background 0.2s;
+}
+.result-card:hover { background: var(--bg-hover); text-decoration: none; }
+.result-card img {
+    width: 64px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+.no-image {
+    width: 64px;
+    height: 88px;
+    background: var(--border);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    flex-shrink: 0;
+}
+.result-info { min-width: 0; }
+.result-info strong {
+    display: block;
+    font-size: 0.9rem;
+    margin-bottom: 0.2rem;
+}
+.type-line {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 0.15rem;
+}
+.price {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 0.3rem;
+}
+.price.dim { color: var(--text-dim); font-weight: 400; }
+
+/* ── Card Detail ─────────────────────────────── */
+.card-detail-header {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+}
+.card-image-wrap { flex-shrink: 0; }
+.card-image-large {
+    width: 260px;
+    border-radius: 10px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+}
+.card-meta { flex: 1; min-width: 240px; }
+.card-meta h1 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 0.3rem;
+}
+.mana-cost {
+    display: inline-block;
+    background: rgba(255,255,255,0.06);
+    padding: 0.2rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+}
+.set-info {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-bottom: 0.4rem;
+}
+.oracle-text {
+    white-space: pre-wrap;
+    font-size: 0.85rem;
+    background: rgba(255,255,255,0.03);
+    padding: 0.8rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    margin: 0.6rem 0;
+    line-height: 1.5;
+}
+.external-link {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.current-prices {
+    display: flex;
+    gap: 0.8rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+}
+.price-tag {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.8rem;
+    text-align: center;
+}
+.price-tag.foil { border-color: #555; }
+.price-label {
+    display: block;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.price-value {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+/* ── Chart ────────────────────────────────────── */
+.chart-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    overflow-x: auto;
+}
+canvas { display: block; width: 100%; }
+
+/* ── Tables ───────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+.price-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+.price-table th,
+.price-table td {
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+.price-table th {
+    color: var(--text-dim);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+}
+.price-table td a { font-weight: 600; }
+.table-thumb {
+    width: 36px;
+    height: auto;
+    border-radius: 2px;
+    vertical-align: middle;
+}
+
+.gain { color: var(--gain); }
+.loss { color: var(--loss); }
+
+/* ── Footer ───────────────────────────────────── */
+.footer {
+    text-align: center;
+    padding: 1.5rem;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+}
+
+/* ── Responsive ───────────────────────────────── */
+@media (max-width: 640px) {
+    .nav { padding: 0.8rem 1rem; }
+    .container { padding: 1.2rem 1rem; }
+    .hero h1 { font-size: 1.6rem; }
+    .card-detail-header { flex-direction: column; align-items: center; text-align: center; }
+    .card-image-large { width: 200px; }
+    .card-meta { text-align: left; }
+    .current-prices { justify-content: center; }
+    .card-grid { grid-template-columns: 1fr; }
+}

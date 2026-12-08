@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Price Tracker</h1>
+    <p class="subtitle">Daily Magic: The Gathering card price history</p>
+    <form action="/search" method="get" class="search-bar">
+        <input type="text" name="q" placeholder="Search any card…" autocomplete="off" autofocus>
+        <button type="submit">Search</button>
+    </form>
+</section>
+
+<section class="stats-row">
+    <div class="stat-card">
+        <span class="stat-value">{{ total_cards }}</span>
+        <span class="stat-label">Cards Tracked</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ total_prices }}</span>
+        <span class="stat-label">Price Points</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ days_tracked }}</span>
+        <span class="stat-label">Days of Data</span>
+    </div>
+</section>
+
+{% if !top_gainers.is_empty() %}
+<section>
+    <h2 class="section-title">↑ Biggest Gainers Today</h2>
+    <div class="card-grid">
+        {% for m in top_gainers %}
+        <a href="/card/{{ m.card_id }}" class="mover-card gain">
+            {% if m.image_uri.is_some() %}
+            <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="{{ m.name }}" loading="lazy">
+            {% endif %}
+            <div class="mover-info">
+                <strong>{{ m.name }}</strong>
+                <span class="set-badge">{{ m.set_code_upper() }}</span>
+                <div class="price-change">
+                    ${{ m.previous_display() }}
+                    → ${{ m.current_display() }}
+                    <span class="badge gain">+${{ m.abs_change_display() }}</span>
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if !top_losers.is_empty() %}
+<section>
+    <h2 class="section-title">↓ Biggest Drops Today</h2>
+    <div class="card-grid">
+        {% for m in top_losers %}
+        <a href="/card/{{ m.card_id }}" class="mover-card loss">
+            {% if m.image_uri.is_some() %}
+            <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="{{ m.name }}" loading="lazy">
+            {% endif %}
+            <div class="mover-info">
+                <strong>{{ m.name }}</strong>
+                <span class="set-badge">{{ m.set_code_upper() }}</span>
+                <div class="price-change">
+                    ${{ m.previous_display() }}
+                    → ${{ m.current_display() }}
+                    <span class="badge loss">${{ m.abs_change_display() }}</span>
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

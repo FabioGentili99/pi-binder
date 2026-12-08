@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}MTG Price Tracker{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="/" class="nav-brand">⬡ MTG Tracker</a>
+        <div class="nav-links">
+            <a href="/">Dashboard</a>
+            <a href="/search">Search</a>
+            <a href="/movers">Movers</a>
+        </div>
+    </nav>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="footer">
+        <p>Card data from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.
+        Not affiliated with Wizards of the Coast.</p>
+    </footer>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

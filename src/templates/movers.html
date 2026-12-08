@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Price Movers — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Daily Price Movers</h1>
+    <p class="subtitle">Biggest absolute USD price changes between the last two recorded days</p>
+</section>
+
+{% if gainers.is_empty() && losers.is_empty() %}
+<p class="empty-state">Not enough price data yet. Import data for at least 2 days to see movers.</p>
+{% endif %}
+
+{% if !gainers.is_empty() %}
+<section>
+    <h2 class="section-title up">↑ Top Gainers</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Card</th>
+                    <th>Set</th>
+                    <th>Previous</th>
+                    <th>Current</th>
+                    <th>Change</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in gainers %}
+                <tr>
+                    <td>
+                        {% if m.image_uri.is_some() %}
+                        <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="" class="table-thumb">
+                        {% endif %}
+                    </td>
+                    <td><a href="/card/{{ m.card_id }}">{{ m.name }}</a></td>
+                    <td><span class="set-badge">{{ m.set_code_upper() }}</span></td>
+                    <td>${{ m.previous_display() }}</td>
+                    <td>${{ m.current_display() }}</td>
+                    <td class="gain">+${{ m.abs_change_display() }}</td>
+                    <td class="gain">{{ m.pct_change_gain_display() }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if !losers.is_empty() %}
+<section>
+    <h2 class="section-title down">↓ Top Losers</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Card</th>
+                    <th>Set</th>
+                    <th>Previous</th>
+                    <th>Current</th>
+                    <th>Change</th>
+                    <th>%</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in losers %}
+                <tr>
+                    <td>
+                        {% if m.image_uri.is_some() %}
+                        <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="" class="table-thumb">
+                        {% endif %}
+                    </td>
+                    <td><a href="/card/{{ m.card_id }}">{{ m.name }}</a></td>
+                    <td><span class="set-badge">{{ m.set_code_upper() }}</span></td>
+                    <td>${{ m.previous_display() }}</td>
+                    <td>${{ m.current_display() }}</td>
+                    <td class="loss">${{ m.abs_change_display() }}</td>
+                    <td class="loss">{{ m.pct_change_loss_display() }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

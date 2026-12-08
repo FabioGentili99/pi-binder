@@ -1,0 +1,19 @@
+[Unit]
+Description=MTG Price Tracker Web Server
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/mtg-price-tracker
+EnvironmentFile=/home/pi/mtg-price-tracker/.env
+ExecStart=/home/pi/mtg-price-tracker/target/release/mtg-price-tracker serve
+Restart=on-failure
+RestartSec=5
+
+# Memory limit appropriate for RPi 3
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

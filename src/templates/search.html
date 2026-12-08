@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Search — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Card Search</h1>
+    <form action="/search" method="get" class="search-bar">
+        <input type="text" name="q" value="{{ query }}" placeholder="Search by card name…" autocomplete="off" autofocus>
+        <button type="submit">Search</button>
+    </form>
+</section>
+
+{% if !query.is_empty() %}
+<section>
+    <p class="result-count">{{ results.len() }} results for "{{ query }}"</p>
+
+    {% if results.is_empty() %}
+    <p class="empty-state">No cards found. Try a different name.</p>
+    {% else %}
+    <div class="card-grid search-results">
+        {% for card in results %}
+        <a href="/card/{{ card.id }}" class="result-card">
+            {% if card.image_uri.is_some() %}
+            <img src="{{ card.image_uri.as_deref().unwrap_or_default() }}" alt="{{ card.name }}" loading="lazy">
+            {% else %}
+            <div class="no-image">No Image</div>
+            {% endif %}
+            <div class="result-info">
+                <strong>{{ card.name }}</strong>
+                <span class="set-badge">{{ card.set_code_upper() }} · {{ card.rarity }}</span>
+                {% if card.type_line.is_some() %}
+                <span class="type-line">{{ card.type_line.as_deref().unwrap_or_default() }}</span>
+                {% endif %}
+                {% if card.has_price() %}
+                <span class="price">{{ card.price_display() }}</span>
+                {% else %}
+                <span class="price dim">—</span>
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

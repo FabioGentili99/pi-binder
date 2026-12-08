@@ -1,0 +1,130 @@
+# MTG Price Tracker
+
+A lightweight Magic: The Gathering card price history tracker built in Rust, designed to run on a Raspberry Pi 3 (1GB RAM). Fetches daily price data from the [Scryfall API](https://scryfall.com/docs/api) and stores it in PostgreSQL for trend analysis.
+
+## Features
+
+- **Card search** — find any MTG card by name
+- **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with interactive chart
+- **Daily movers** — biggest price gainers and losers at a glance
+- **Minimal footprint** — optimized for Raspberry Pi 3 with ~200MB peak RAM during import
+- **No JavaScript frameworks** — pure HTML/CSS with a tiny inline canvas chart
+- **Dark, minimal UI** — monospace aesthetic, fast page loads
+
+## Architecture
+
+```
+src/
+├── main.rs              # CLI entry: serve | import | migrate
+├── db/mod.rs            # Pool creation, migration runner
+├── models/mod.rs        # DB models + Scryfall API types
+├── routes/mod.rs        # Actix-web handlers (index, search, card, movers)
+├── services/
+│   └── importer.rs      # Scryfall bulk data downloader + DB inserter
+└── templates/           # Askama HTML templates
+    ├── base.html
+    ├── index.html
+    ├── search.html
+    ├── card_detail.html
+    └── movers.html
+migrations/              # SQL schema files
+scripts/
+├── setup.sh             # One-time RPi setup (postgres, rust, env)
+├── mtg-daily-import.sh  # Cron script for daily data fetch
+└── mtg-tracker.service  # Systemd unit file
+static/
+└── style.css            # Dark minimal stylesheet
+```
+
+## Quick Start
+
+### 1. Setup (Raspberry Pi)
+
+```bash
+git clone <your-repo> mtg-price-tracker
+cd mtg-price-tracker
+sudo ./scripts/setup.sh
+```
+
+### 2. Build
+
+```bash
+cargo build --release    # Takes ~15 min on RPi 3
+```
+
+### 3. First import
+
+```bash
+# Import all cards (uses ~200MB RAM, takes ~10 min on RPi)
+./target/release/mtg-price-tracker import
+
+# Or limit for testing
+./target/release/mtg-price-tracker import --limit 5000
+```
+
+### 4. Run the server
+
+```bash
+./target/release/mtg-price-tracker serve
+# → http://your-pi:8080
+```
+
+### 5. Daily imports via cron
+
+```bash
+crontab -e
+# Add:
+0 6 * * * /home/pi/mtg-price-tracker/scripts/mtg-daily-import.sh >> /var/log/mtg-import.log 2>&1
+```
+
+### 6. Auto-start on boot (optional)
+
+```bash
+sudo cp scripts/mtg-tracker.service /etc/systemd/system/
+sudo systemctl enable mtg-tracker
+sudo systemctl start mtg-tracker
+```
+
+## Configuration
+
+Edit `.env` (copied from `.env.example` during setup):
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `postgres://mtg:mtg_password@localhost:5432/mtg_tracker` | PostgreSQL connection |
+| `BIND_ADDRESS` | `0.0.0.0:8080` | Server listen address |
+| `RUST_LOG` | `info` | Log level |
+| `IMPORT_BATCH_SIZE` | `5000` | Max cards per import (0 = all) |
+
+## Dependencies (Rust crates)
+
+| Crate | Purpose |
+|---|---|
+| `actix-web` + `actix-files` | HTTP server + static files |
+| `sqlx` | Async PostgreSQL driver |
+| `askama` | Compile-time HTML templates |
+| `reqwest` | HTTP client for Scryfall API |
+| `serde` + `serde_json` | JSON serialization |
+| `chrono` | Date/time handling |
+| `rust_decimal` | Precise price arithmetic |
+| `clap` | CLI argument parsing |
+| `flate2` | Gzip decompression |
+| `dotenvy` | `.env` file loading |
+| `log` + `env_logger` | Logging |
+
+## Extending
+
+The project is structured for future deck-building features:
+
+1. **Database**: The schema includes placeholder comments for `decks` and `deck_cards` tables. Add a new migration file in `migrations/`.
+2. **Routes**: Add new handler functions in `src/routes/` and wire them in `main.rs`.
+3. **Models**: Extend `src/models/mod.rs` with new structs.
+4. **Templates**: Add new `.html` files in `src/templates/`. The `base.html` navbar can be extended with new links.
+
+## Scryfall Attribution
+
+Card data provided by [Scryfall](https://scryfall.com). Not affiliated with Wizards of the Coast. Used in accordance with the [Scryfall API terms](https://scryfall.com/docs/api) and the [Wizards of the Coast Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy).
+
+## License
+
+MIT

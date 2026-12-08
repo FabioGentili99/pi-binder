@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}{{ card.name }} — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section class="card-detail">
+    <div class="card-detail-header">
+        <div class="card-image-wrap">
+            {% if card.image_uri.is_some() %}
+            <img src="{{ card.image_uri.as_deref().unwrap_or_default() }}" alt="{{ card.name }}" class="card-image-large">
+            {% endif %}
+        </div>
+        <div class="card-meta">
+            <h1>{{ card.name }}</h1>
+            {% if card.mana_cost.is_some() %}
+            <span class="mana-cost">{{ card.mana_cost.as_deref().unwrap_or_default() }}</span>
+            {% endif %}
+            <p class="set-info">{{ card.set_name }} ({{ card.set_code_upper() }}) · #{{ card.collector_number }} · {{ card.rarity }}</p>
+            {% if card.type_line.is_some() %}
+            <p class="type-line">{{ card.type_line.as_deref().unwrap_or_default() }}</p>
+            {% endif %}
+            {% if card.oracle_text.is_some() %}
+            <p class="oracle-text">{{ card.oracle_text.as_deref().unwrap_or_default() }}</p>
+            {% endif %}
+            {% if card.scryfall_uri.is_some() %}
+            <a href="{{ card.scryfall_uri.as_deref().unwrap_or_default() }}" target="_blank" rel="noopener" class="external-link">View on Scryfall ↗</a>
+            {% endif %}
+
+            {% if !prices.is_empty() %}
+            <div class="current-prices">
+                {% if prices[0].price_usd.is_some() %}
+                <div class="price-tag">
+                    <span class="price-label">USD</span>
+                    <span class="price-value">{{ prices[0].usd_display() }}</span>
+                </div>
+                {% endif %}
+                {% if prices[0].price_usd_foil.is_some() %}
+                <div class="price-tag foil">
+                    <span class="price-label">USD Foil</span>
+                    <span class="price-value">{{ prices[0].usd_foil_display() }}</span>
+                </div>
+                {% endif %}
+                {% if prices[0].price_eur.is_some() %}
+                <div class="price-tag">
+                    <span class="price-label">EUR</span>
+                    <span class="price-value">{{ prices[0].eur_display() }}</span>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+{% if prices.len() > 1 %}
+<section>
+    <h2 class="section-title">Price History (USD)</h2>
+    <div class="chart-container">
+        <canvas id="priceChart"></canvas>
+    </div>
+</section>
+{% endif %}
+
+{% if !prices.is_empty() %}
+<section>
+    <h2 class="section-title">Price Table</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>USD</th>
+                    <th>USD Foil</th>
+                    <th>EUR</th>
+                    <th>EUR Foil</th>
+                    <th>MTGO Tix</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in prices %}
+                <tr>
+                    <td>{{ p.recorded_at }}</td>
+                    <td>{{ p.usd_display() }}</td>
+                    <td>{{ p.usd_foil_display() }}</td>
+                    <td>{{ p.eur_display() }}</td>
+                    <td>{{ p.eur_foil_display() }}</td>
+                    <td>{{ p.tix_display() }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if prices.len() > 1 %}
+<script>
+(function() {
+    const canvas = document.getElementById('priceChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const data = [
+        {% for p in prices_reversed %}
+        {% if p.price_usd.is_some() %}
+        { date: '{{ p.recorded_at }}', value: {{ p.usd_value() }} },
+        {% endif %}
+        {% endfor %}
+    ];
+
+    if (data.length < 2) return;
+
+    const W = canvas.parentElement.clientWidth;
+    const H = 260;
+    canvas.width = W;
+    canvas.height = H;
+    const pad = { top: 20, right: 20, bottom: 40, left: 60 };
+
+    const vals = data.map(d => d.value);
+    const minV = Math.min(...vals) * 0.95;
+    const maxV = Math.max(...vals) * 1.05;
+    const rangeV = maxV - minV || 1;
+
+    function x(i) { return pad.left + (i / (data.length - 1)) * (W - pad.left - pad.right); }
+    function y(v) { return pad.top + (1 - (v - minV) / rangeV) * (H - pad.top - pad.bottom); }
+
+    ctx.strokeStyle = '#2a2a2a';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+        const gy = pad.top + (i / 4) * (H - pad.top - pad.bottom);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, gy);
+        ctx.lineTo(W - pad.right, gy);
+        ctx.stroke();
+        const label = (maxV - (i / 4) * rangeV).toFixed(2);
+        ctx.fillStyle = '#888';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('$' + label, pad.left - 8, gy + 4);
+    }
+
+    ctx.fillStyle = '#888';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    const step = Math.max(1, Math.floor(data.length / 6));
+    for (let i = 0; i < data.length; i += step) {
+        ctx.fillText(data[i].date, x(i), H - 8);
+    }
+    ctx.fillText(data[data.length - 1].date, x(data.length - 1), H - 8);
+
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(data[0].value));
+    for (let i = 1; i < data.length; i++) ctx.lineTo(x(i), y(data[i].value));
+    ctx.lineTo(x(data.length - 1), H - pad.bottom);
+    ctx.lineTo(x(0), H - pad.bottom);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, pad.top, 0, H - pad.bottom);
+    grad.addColorStop(0, 'rgba(0,200,120,0.25)');
+    grad.addColorStop(1, 'rgba(0,200,120,0.02)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(data[0].value));
+    for (let i = 1; i < data.length; i++) ctx.lineTo(x(i), y(data[i].value));
+    ctx.strokeStyle = '#00c878';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    for (let i = 0; i < data.length; i++) {
+        ctx.beginPath();
+        ctx.arc(x(i), y(data[i].value), 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#00c878';
+        ctx.fill();
+    }
+})();
+</script>
+{% endif %}
+{% endblock %}
