@@ -173,7 +173,10 @@ pub struct ScryfallBulkDataList {
 pub struct ScryfallBulkDataItem {
     #[serde(rename = "type")]
     pub data_type: String,
-    pub download_uri: String,
+    /// Legacy: JSON array file. No longer present in Scryfall's manifest.
+    pub download_uri: Option<String>,
+    /// Gzipped JSON Lines file (one card object per line).
+    pub jsonl_download_uri: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

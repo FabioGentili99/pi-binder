@@ -7,7 +7,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 - **Card search** — find any MTG card by name
 - **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with interactive chart
 - **Daily movers** — biggest price gainers and losers at a glance
-- **Minimal footprint** — optimized for Raspberry Pi 3 with ~200MB peak RAM during import
+- **Minimal footprint** — optimized for Raspberry Pi 3; the import streams the Scryfall bulk file card by card (~40MB peak RAM)
 - **No JavaScript frameworks** — pure HTML/CSS with a tiny inline canvas chart
 - **Dark, minimal UI** — monospace aesthetic, fast page loads
 
@@ -20,7 +20,7 @@ src/
 ├── models/mod.rs        # DB models + Scryfall API types
 ├── routes/mod.rs        # Actix-web handlers (index, search, card, movers)
 ├── services/
-│   └── importer.rs      # Scryfall bulk data downloader + DB inserter
+│   └── importer.rs      # Streaming Scryfall bulk data importer
 └── templates/           # Askama HTML templates
     ├── base.html
     ├── index.html
@@ -55,7 +55,7 @@ cargo build --release    # Takes ~15 min on RPi 3
 ### 3. First import
 
 ```bash
-# Import all cards (uses ~200MB RAM, takes ~10 min on RPi)
+# Import all cards (~40MB RAM, ~80MB temporary download)
 ./target/release/mtg-price-tracker import
 
 # Or limit for testing
@@ -94,7 +94,8 @@ Edit `.env` (copied from `.env.example` during setup):
 | `DATABASE_URL` | `postgres://mtg:mtg_password@localhost:5432/mtg_tracker` | PostgreSQL connection |
 | `BIND_ADDRESS` | `0.0.0.0:8080` | Server listen address |
 | `RUST_LOG` | `info` | Log level |
-| `IMPORT_BATCH_SIZE` | `5000` | Max cards per import (0 = all) |
+| `IMPORT_BATCH_SIZE` | `0` | Max cards per import (0 = all) |
+| `IMPORT_TMP_DIR` | `.` | Where the bulk file is downloaded during import (deleted afterwards). Avoid a tmpfs `/tmp`, which uses RAM |
 
 ## Dependencies (Rust crates)
 

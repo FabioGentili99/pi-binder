@@ -1,3 +1,4 @@
 /target
 .env
 *.log
+scryfall-default-cards.download
