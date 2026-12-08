@@ -13,7 +13,11 @@
 
 {% if !query.is_empty() %}
 <section>
+    {% if fuzzy %}
+    <p class="result-count">No exact matches for "{{ query }}". Showing {{ results.len() }} similar names:</p>
+    {% else %}
     <p class="result-count">{{ results.len() }} results for "{{ query }}"</p>
+    {% endif %}
 
     {% if results.is_empty() %}
     <p class="empty-state">No cards found. Try a different name.</p>

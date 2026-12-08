@@ -4,7 +4,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 
 ## Features
 
-- **Card search** — find any MTG card by name
+- **Card search** — indexed substring search by card name, with typo-tolerant fallback ("lightening bolt" → Lightning Bolt)
 - **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with interactive chart
 - **Daily movers** — biggest price gainers and losers at a glance
 - **Minimal footprint** — optimized for Raspberry Pi 3; the import streams the Scryfall bulk file card by card (~40MB peak RAM)

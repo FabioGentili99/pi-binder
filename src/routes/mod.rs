@@ -22,6 +22,9 @@ struct IndexTemplate {
 struct SearchTemplate {
     query: String,
     results: Vec<CardSearchResult>,
+    /// True when no substring match was found and `results` are
+    /// typo-tolerant near matches instead.
+    fuzzy: bool,
 }
 
 #[derive(Template)]
@@ -44,6 +47,19 @@ struct MoversTemplate {
 #[derive(serde::Deserialize)]
 pub struct SearchQuery {
     q: Option<String>,
+}
+
+/// Escape LIKE wildcards so user input matches literally ("_" or "%" in a
+/// query would otherwise match any character / any string).
+fn escape_like(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 // ── Handlers ──────────────────────────────────────────────────────
@@ -98,12 +114,15 @@ pub async fn search(
     query: web::Query<SearchQuery>,
 ) -> ActixResult<HttpResponse> {
     let q = query.q.clone().unwrap_or_default().trim().to_string();
+    let q_lower = q.to_lowercase();
 
-    let results = if q.is_empty() {
-        vec![]
-    } else {
-        let pattern = format!("%{}%", q.to_lowercase());
-        sqlx::query_as::<_, CardSearchResult>(
+    let mut fuzzy = false;
+    let mut results = vec![];
+
+    if !q.is_empty() {
+        // Substring match, served by the idx_cards_name_trgm trigram index.
+        let pattern = format!("%{}%", escape_like(&q_lower));
+        results = sqlx::query_as::<_, CardSearchResult>(
             r#"
             SELECT DISTINCT ON (c.name, c.set_code)
                 c.id, c.name, c.set_code, c.set_name, c.rarity,
@@ -123,10 +142,44 @@ pub async fn search(
         .bind(&pattern)
         .fetch_all(pool.get_ref())
         .await
-        .unwrap_or_default()
-    };
+        .unwrap_or_default();
 
-    let tmpl = SearchTemplate { query: q, results };
+        // No substring hit: fall back to typo-tolerant matching.
+        // `$1 <% name` (word_similarity >= 0.6, pg_trgm default) selects
+        // candidates via the index; whole-name similarity ranks them so
+        // "ragavan" prefers "Ragavan" over "Rashmi and Ragavan", and ties
+        // go to the shorter name (e.g. over "X // X" art-series printings).
+        if results.is_empty() && q_lower.chars().count() >= 3 {
+            results = sqlx::query_as::<_, CardSearchResult>(
+                r#"
+                SELECT * FROM (
+                    SELECT DISTINCT ON (c.name, c.set_code)
+                        c.id, c.name, c.set_code, c.set_name, c.rarity,
+                        c.mana_cost, c.type_line, c.image_uri,
+                        ph.price_usd AS latest_price_usd,
+                        similarity($1, LOWER(c.name)) AS score
+                    FROM cards c
+                    LEFT JOIN LATERAL (
+                        SELECT price_usd FROM price_history
+                        WHERE card_id = c.id AND price_usd IS NOT NULL
+                        ORDER BY recorded_at DESC LIMIT 1
+                    ) ph ON true
+                    WHERE $1 <% LOWER(c.name)
+                    ORDER BY c.name, c.set_code, ph.price_usd DESC NULLS LAST
+                ) matches
+                ORDER BY score DESC, LENGTH(name), name, set_code
+                LIMIT 60
+                "#,
+            )
+            .bind(&q_lower)
+            .fetch_all(pool.get_ref())
+            .await
+            .unwrap_or_default();
+            fuzzy = !results.is_empty();
+        }
+    }
+
+    let tmpl = SearchTemplate { query: q, results, fuzzy };
 
     Ok(HttpResponse::Ok()
         .content_type("text/html; charset=utf-8")
@@ -197,4 +250,15 @@ pub async fn movers(pool: web::Data<PgPool>) -> ActixResult<HttpResponse> {
     Ok(HttpResponse::Ok()
         .content_type("text/html; charset=utf-8")
         .body(tmpl.render().unwrap_or_default()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::escape_like;
+
+    #[test]
+    fn escape_like_escapes_wildcards() {
+        assert_eq!(escape_like("lightning bolt"), "lightning bolt");
+        assert_eq!(escape_like(r"100%_off\"), r"100\%\_off\\");
+    }
 }
