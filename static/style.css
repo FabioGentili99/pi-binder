@@ -590,3 +590,8 @@ a.btn { display: inline-block; text-decoration: none; }
 .import-form input[type=file] { color: var(--text); text-transform: none; }
 .confirm-form { flex-direction: column; align-items: flex-start; }
 .confirm-form label.checkbox { text-transform: none; font-size: 0.85rem; color: var(--text); padding: 0; }
+
+/* ── Movers ──────────────────────────────────── */
+.movers-filters { margin-top: 1rem; }
+.movers-filters input[type=text] { min-width: 0; width: 6rem; }
+.movers-caption { margin-bottom: 1rem; }

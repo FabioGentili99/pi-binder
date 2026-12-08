@@ -2,89 +2,109 @@
 
 {% block title %}Price Movers — MTG Price Tracker{% endblock %}
 
+{% macro movers_table(rows, class) %}
+<div class="table-wrap">
+    <table class="price-table">
+        <thead>
+            <tr><th></th><th>Card</th><th>Set</th><th>Before</th><th>Now</th><th>Change</th><th>%</th></tr>
+        </thead>
+        <tbody>
+            {% for m in rows %}
+            <tr>
+                <td>{% if let Some(img) = m.image_uri %}<img src="{{ img }}" alt="" class="table-thumb" loading="lazy">{% endif %}</td>
+                <td><a href="/card/{{ m.card_id }}">{{ m.name }}</a></td>
+                <td><span class="set-badge">{{ m.set_code }}</span></td>
+                <td>{{ m.previous }}</td>
+                <td>{{ m.current }}</td>
+                <td class="{{ class }}">{{ m.change }}</td>
+                <td class="{{ class }}">{{ m.pct }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
 {% block content %}
 <section>
-    <h1>Daily Price Movers</h1>
-    <p class="subtitle">Biggest absolute USD price changes between the last two recorded days</p>
+    <h1>Price Movers</h1>
+    <form action="/movers" method="get" class="lot-form movers-filters">
+        <label>Compare with
+            <select name="window">
+                {% for w in windows %}
+                <option value="{{ w.param() }}"{% if *w == query.window %} selected{% endif %}>{{ w.label() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Price
+            <select name="price">
+                {% for p in prices %}
+                <option value="{{ p.param() }}"{% if *p == query.price %} selected{% endif %}>{{ p.label() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Sort by
+            <select name="sort">
+                <option value="abs"{% if query.sort_param() == "abs" %} selected{% endif %}>Amount</option>
+                <option value="pct"{% if query.sort_param() == "pct" %} selected{% endif %}>Percent</option>
+            </select>
+        </label>
+        <label>Min. price
+            <input type="text" name="min" value="{{ query.min_input() }}" inputmode="decimal" placeholder="none" size="6">
+        </label>
+        <label>Format
+            <select name="format">
+                <option value="">Any</option>
+                {% for (key, label) in formats %}
+                <option value="{{ key }}"{% if *key == query.format_param() %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Set code
+            <input type="text" name="set" value="{{ query.set_input() }}" placeholder="any" size="5" maxlength="8">
+        </label>
+        <label>Cards
+            <select name="scope">
+                <option value="all"{% if query.scope_param() == "all" %} selected{% endif %}>All</option>
+                <option value="watchlist"{% if query.scope_param() == "watchlist" %} selected{% endif %}>My watchlist</option>
+                <option value="collection"{% if query.scope_param() == "collection" %} selected{% endif %}>My collection</option>
+            </select>
+        </label>
+        <button type="submit" class="btn btn-active">Apply</button>
+        <a href="/movers" class="btn">Reset</a>
+    </form>
+    <p class="hint">
+        {% match dates %}
+        {% when Some(d) %}
+            {% match d.base(query.window) %}
+            {% when Some(base) %}
+            Comparing {{ query.price.label() }} prices on {{ base }} with {{ d.latest }}.
+            {% when None %}
+            Not enough history for "{{ query.window.label() }}" yet: the oldest snapshot is too recent.
+            {% endmatch %}
+        {% when None %}
+        No price data yet. Run an import first.
+        {% endmatch %}
+        "Min. price" keeps only cards priced at least that both before and now{% if query.sort_param() == "pct" %} (defaults to 1 when sorting by percent){% endif %}.
+        Format means legal or restricted.
+    </p>
 </section>
 
 {% if gainers.is_empty() && losers.is_empty() %}
-<p class="empty-state">Not enough price data yet. Import data for at least 2 days to see movers.</p>
+<p class="empty-state">No price changes match these filters.</p>
 {% endif %}
 
 {% if !gainers.is_empty() %}
 <section>
-    <h2 class="section-title up">↑ Top Gainers</h2>
-    <div class="table-wrap">
-        <table class="price-table">
-            <thead>
-                <tr>
-                    <th></th>
-                    <th>Card</th>
-                    <th>Set</th>
-                    <th>Previous</th>
-                    <th>Current</th>
-                    <th>Change</th>
-                    <th>%</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in gainers %}
-                <tr>
-                    <td>
-                        {% if m.image_uri.is_some() %}
-                        <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="" class="table-thumb">
-                        {% endif %}
-                    </td>
-                    <td><a href="/card/{{ m.card_id }}">{{ m.name }}</a></td>
-                    <td><span class="set-badge">{{ m.set_code_upper() }}</span></td>
-                    <td>${{ m.previous_display() }}</td>
-                    <td>${{ m.current_display() }}</td>
-                    <td class="gain">+${{ m.abs_change_display() }}</td>
-                    <td class="gain">{{ m.pct_change_gain_display() }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    <h2 class="section-title up">↑ Gainers ({{ gainers.len() }})</h2>
+    {% call movers_table(gainers, "gain") %}{% endcall %}
 </section>
 {% endif %}
 
 {% if !losers.is_empty() %}
 <section>
-    <h2 class="section-title down">↓ Top Losers</h2>
-    <div class="table-wrap">
-        <table class="price-table">
-            <thead>
-                <tr>
-                    <th></th>
-                    <th>Card</th>
-                    <th>Set</th>
-                    <th>Previous</th>
-                    <th>Current</th>
-                    <th>Change</th>
-                    <th>%</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in losers %}
-                <tr>
-                    <td>
-                        {% if m.image_uri.is_some() %}
-                        <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="" class="table-thumb">
-                        {% endif %}
-                    </td>
-                    <td><a href="/card/{{ m.card_id }}">{{ m.name }}</a></td>
-                    <td><span class="set-badge">{{ m.set_code_upper() }}</span></td>
-                    <td>${{ m.previous_display() }}</td>
-                    <td>${{ m.current_display() }}</td>
-                    <td class="loss">${{ m.abs_change_display() }}</td>
-                    <td class="loss">{{ m.pct_change_loss_display() }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    <h2 class="section-title down">↓ Losers ({{ losers.len() }})</h2>
+    {% call movers_table(losers, "loss") %}{% endcall %}
 </section>
 {% endif %}
 {% endblock %}

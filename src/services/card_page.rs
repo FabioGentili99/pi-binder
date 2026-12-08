@@ -181,7 +181,7 @@ pub struct Legality {
     pub class: &'static str,
 }
 
-const FORMATS: [(&str, &str); 8] = [
+pub const FORMATS: [(&str, &str); 8] = [
     ("standard", "Standard"),
     ("pioneer", "Pioneer"),
     ("modern", "Modern"),

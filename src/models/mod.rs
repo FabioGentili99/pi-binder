@@ -81,56 +81,6 @@ impl PricePoint {
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]
-pub struct PriceMover {
-    pub card_id: Uuid,
-    pub name: String,
-    pub set_code: String,
-    pub set_name: String,
-    pub image_uri: Option<String>,
-    pub current_price: Option<Decimal>,
-    pub previous_price: Option<Decimal>,
-    pub abs_change: Option<Decimal>,
-    pub pct_change: Option<Decimal>,
-    pub recorded_at: NaiveDate,
-}
-
-impl PriceMover {
-    pub fn current_display(&self) -> String {
-        match &self.current_price {
-            Some(v) => v.to_string(),
-            None => String::new(),
-        }
-    }
-    pub fn previous_display(&self) -> String {
-        match &self.previous_price {
-            Some(v) => v.to_string(),
-            None => String::new(),
-        }
-    }
-    pub fn abs_change_display(&self) -> String {
-        match &self.abs_change {
-            Some(v) => v.to_string(),
-            None => String::new(),
-        }
-    }
-    pub fn pct_change_gain_display(&self) -> String {
-        match &self.pct_change {
-            Some(v) => format!("+{}%", v),
-            None => String::new(),
-        }
-    }
-    pub fn pct_change_loss_display(&self) -> String {
-        match &self.pct_change {
-            Some(v) => format!("{}%", v),
-            None => String::new(),
-        }
-    }
-    pub fn set_code_upper(&self) -> String {
-        self.set_code.to_uppercase()
-    }
-}
-
-#[derive(Debug, Clone, FromRow, Serialize)]
 pub struct CardSearchResult {
     pub id: Uuid,
     pub name: String,

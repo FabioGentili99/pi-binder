@@ -340,17 +340,8 @@ pub async fn import_from_scryfall(pool: &PgPool, batch_limit: usize) -> Result<u
     debug_assert_eq!(parsed, imported);
 
     // Refresh the materialized view for price movers
-    log::info!("Refreshing daily_price_movers view...");
-    if let Err(e) = sqlx::query("REFRESH MATERIALIZED VIEW CONCURRENTLY daily_price_movers")
-        .execute(pool)
-        .await
-    {
-        // CONCURRENTLY fails on a never-populated view; fall back to blocking refresh
-        log::warn!("Concurrent refresh failed ({}), doing blocking refresh", e);
-        sqlx::query("REFRESH MATERIALIZED VIEW daily_price_movers")
-            .execute(pool)
-            .await?;
-    }
+    log::info!("Refreshing price_changes view...");
+    crate::services::movers::refresh(pool).await?;
 
     log::info!("Import complete: {} cards processed", imported);
     Ok(imported)

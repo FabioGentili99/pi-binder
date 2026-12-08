@@ -3,7 +3,8 @@ use askama::Template;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::models::{Card, CardSearchResult, PriceMover, PricePoint};
+use crate::models::{Card, CardSearchResult, PricePoint};
+use crate::services::movers::{self, MoverView, MoversParams, MoversQuery, PriceKind, SnapshotDates, Window};
 
 pub mod collection;
 pub mod collection_import;
@@ -22,8 +23,10 @@ struct IndexTemplate {
     total_cards: i64,
     total_prices: i64,
     days_tracked: i64,
-    top_gainers: Vec<PriceMover>,
-    top_losers: Vec<PriceMover>,
+    top_gainers: Vec<MoverView>,
+    top_losers: Vec<MoverView>,
+    /// e.g. "EUR, 2026-03-07 → 2026-12-08"
+    movers_caption: String,
 }
 
 #[derive(Template)]
@@ -60,8 +63,13 @@ struct CardDetailTemplate {
 #[derive(Template)]
 #[template(path = "movers.html")]
 struct MoversTemplate {
-    gainers: Vec<PriceMover>,
-    losers: Vec<PriceMover>,
+    gainers: Vec<MoverView>,
+    losers: Vec<MoverView>,
+    query: MoversQuery,
+    dates: Option<SnapshotDates>,
+    windows: &'static [Window],
+    prices: &'static [PriceKind],
+    formats: &'static [(&'static str, &'static str)],
 }
 
 // ── Query parameter structs ───────────────────────────────────────
@@ -86,7 +94,7 @@ fn escape_like(s: &str) -> String {
 
 // ── Handlers ──────────────────────────────────────────────────────
 
-pub async fn index(pool: web::Data<PgPool>) -> ActixResult<HttpResponse> {
+pub async fn index(pool: web::Data<PgPool>, currency: web::Data<Currency>) -> ActixResult<HttpResponse> {
     let total_cards: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM cards")
         .fetch_one(pool.get_ref())
         .await
@@ -104,19 +112,15 @@ pub async fn index(pool: web::Data<PgPool>) -> ActixResult<HttpResponse> {
     .await
     .unwrap_or((0,));
 
-    let top_gainers: Vec<PriceMover> = sqlx::query_as(
-        "SELECT * FROM daily_price_movers WHERE abs_change > 0 ORDER BY abs_change DESC LIMIT 6",
-    )
-    .fetch_all(pool.get_ref())
-    .await
-    .unwrap_or_default();
-
-    let top_losers: Vec<PriceMover> = sqlx::query_as(
-        "SELECT * FROM daily_price_movers WHERE abs_change < 0 ORDER BY abs_change ASC LIMIT 6",
-    )
-    .fetch_all(pool.get_ref())
-    .await
-    .unwrap_or_default();
+    // Since the previous snapshot, in the collection currency.
+    let mut query = MoversQuery::from_params(&MoversParams::default(), **currency);
+    query.limit = 6;
+    let top_gainers = movers::fetch(pool.get_ref(), &query, true).await.unwrap_or_default();
+    let top_losers = movers::fetch(pool.get_ref(), &query, false).await.unwrap_or_default();
+    let movers_caption = match movers::snapshot_dates(pool.get_ref()).await.ok().flatten() {
+        Some(SnapshotDates { latest, d1: Some(prev), .. }) => format!("{}, {} → {}", query.price.label(), prev, latest),
+        _ => String::new(),
+    };
 
     let tmpl = IndexTemplate {
         total_cards: total_cards.0,
@@ -124,6 +128,7 @@ pub async fn index(pool: web::Data<PgPool>) -> ActixResult<HttpResponse> {
         days_tracked: days_tracked.0,
         top_gainers,
         top_losers,
+        movers_caption,
     };
 
     Ok(HttpResponse::Ok()
@@ -304,22 +309,31 @@ pub async fn card_detail(
         .body(tmpl.render().unwrap_or_default()))
 }
 
-pub async fn movers(pool: web::Data<PgPool>) -> ActixResult<HttpResponse> {
-    let gainers: Vec<PriceMover> = sqlx::query_as(
-        "SELECT * FROM daily_price_movers WHERE abs_change > 0 ORDER BY abs_change DESC LIMIT 50",
-    )
-    .fetch_all(pool.get_ref())
-    .await
-    .unwrap_or_default();
+pub async fn movers(
+    pool: web::Data<PgPool>,
+    currency: web::Data<Currency>,
+    params: web::Query<MoversParams>,
+) -> ActixResult<HttpResponse> {
+    let query = MoversQuery::from_params(&params, **currency);
+    let gainers = movers::fetch(pool.get_ref(), &query, true)
+        .await
+        .map_err(actix_web::error::ErrorInternalServerError)?;
+    let losers = movers::fetch(pool.get_ref(), &query, false)
+        .await
+        .map_err(actix_web::error::ErrorInternalServerError)?;
+    let dates = movers::snapshot_dates(pool.get_ref())
+        .await
+        .map_err(actix_web::error::ErrorInternalServerError)?;
 
-    let losers: Vec<PriceMover> = sqlx::query_as(
-        "SELECT * FROM daily_price_movers WHERE abs_change < 0 ORDER BY abs_change ASC LIMIT 50",
-    )
-    .fetch_all(pool.get_ref())
-    .await
-    .unwrap_or_default();
-
-    let tmpl = MoversTemplate { gainers, losers };
+    let tmpl = MoversTemplate {
+        gainers,
+        losers,
+        query,
+        dates,
+        windows: &Window::ALL,
+        prices: &PriceKind::ALL,
+        formats: &card_page::FORMATS,
+    };
 
     Ok(HttpResponse::Ok()
         .content_type("text/html; charset=utf-8")

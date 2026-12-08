@@ -7,7 +7,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 - **Card search** — indexed substring search by card name, with typo-tolerant fallback ("lightening bolt" → Lightning Bolt)
 - **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with a chart and 7-day moving average
 - **Card page extras** — all-time high/low, 7/30-day averages and 30-day change (USD + EUR), every printing with prices and copies owned, format legality, buy links for Cardmarket/TCGplayer
-- **Daily movers** — biggest price gainers and losers at a glance
+- **Price movers** — biggest gainers and losers since the previous snapshot or over 7/30/90 days, for USD, EUR and foil prices, filterable by format, set, minimum price, watchlist or collection
 - **Collection tracking** — record owned cards (quantity, foil, condition, price paid), see current value, profit/loss and value over time in EUR or USD; CSV import (ManaBox, Moxfield, Deckbox, …) and export
 - **Watchlist & price alerts** — watch cards and get notified (via [ntfy](https://ntfy.sh)) when a price crosses a target or moves sharply in a day
 - **Minimal footprint** — optimized for Raspberry Pi 3; the import streams the Scryfall bulk file card by card (~40MB peak RAM)
@@ -33,6 +33,7 @@ src/
 │   ├── alerts.rs        # Watchlist alert evaluation + ntfy notifications
 │   ├── collection.rs    # Collection valuation, profit/loss, value history, CSV
 │   ├── card_page.rs     # Card page stats, moving average, printings, legality, buy links
+│   ├── movers.rs        # Price movers query over the price_changes view
 │   └── collection_import.rs # CSV parsing + matching rows to printings
 └── templates/           # Askama HTML templates
     ├── base.html

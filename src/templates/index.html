@@ -27,22 +27,25 @@
     </div>
 </section>
 
+{% if !top_gainers.is_empty() || !top_losers.is_empty() %}
+<p class="hint movers-caption">Biggest moves {{ movers_caption }} · <a href="/movers">more movers, windows &amp; filters →</a></p>
+{% endif %}
+
 {% if !top_gainers.is_empty() %}
 <section>
-    <h2 class="section-title">↑ Biggest Gainers Today</h2>
+    <h2 class="section-title up">↑ Biggest Gainers</h2>
     <div class="card-grid">
         {% for m in top_gainers %}
         <a href="/card/{{ m.card_id }}" class="mover-card gain">
-            {% if m.image_uri.is_some() %}
-            <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="{{ m.name }}" loading="lazy">
+            {% if let Some(img) = m.image_uri %}
+            <img src="{{ img }}" alt="{{ m.name }}" loading="lazy">
             {% endif %}
             <div class="mover-info">
                 <strong>{{ m.name }}</strong>
-                <span class="set-badge">{{ m.set_code_upper() }}</span>
+                <span class="set-badge">{{ m.set_code }}</span>
                 <div class="price-change">
-                    ${{ m.previous_display() }}
-                    → ${{ m.current_display() }}
-                    <span class="badge gain">+${{ m.abs_change_display() }}</span>
+                    {{ m.previous }} → {{ m.current }}
+                    <span class="badge gain">{{ m.change }}</span>
                 </div>
             </div>
         </a>
@@ -53,20 +56,19 @@
 
 {% if !top_losers.is_empty() %}
 <section>
-    <h2 class="section-title">↓ Biggest Drops Today</h2>
+    <h2 class="section-title down">↓ Biggest Drops</h2>
     <div class="card-grid">
         {% for m in top_losers %}
         <a href="/card/{{ m.card_id }}" class="mover-card loss">
-            {% if m.image_uri.is_some() %}
-            <img src="{{ m.image_uri.as_deref().unwrap_or_default() }}" alt="{{ m.name }}" loading="lazy">
+            {% if let Some(img) = m.image_uri %}
+            <img src="{{ img }}" alt="{{ m.name }}" loading="lazy">
             {% endif %}
             <div class="mover-info">
                 <strong>{{ m.name }}</strong>
-                <span class="set-badge">{{ m.set_code_upper() }}</span>
+                <span class="set-badge">{{ m.set_code }}</span>
                 <div class="price-change">
-                    ${{ m.previous_display() }}
-                    → ${{ m.current_display() }}
-                    <span class="badge loss">${{ m.abs_change_display() }}</span>
+                    {{ m.previous }} → {{ m.current }}
+                    <span class="badge loss">{{ m.change }}</span>
                 </div>
             </div>
         </a>
