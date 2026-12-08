@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# setup.sh — One-time setup for MTG Price Tracker on Raspberry Pi
+# setup.sh — One-time setup for Pi Binder on Raspberry Pi
 # Run as: sudo ./scripts/setup.sh
 
 set -euo pipefail
 
-echo "=== MTG Price Tracker Setup ==="
+echo "=== Pi Binder Setup ==="
 
 # 1. Install system dependencies
 echo "[1/5] Installing system packages..."
@@ -28,7 +28,7 @@ echo "[3/5] Tuning PostgreSQL for Raspberry Pi..."
 PG_CONF=$(sudo -u postgres psql -t -c "SHOW config_file;" | xargs)
 cat >> "$PG_CONF" << 'PGEOF'
 
-# --- MTG Tracker RPi tuning ---
+# --- Pi Binder RPi tuning ---
 shared_buffers = 128MB
 effective_cache_size = 384MB
 work_mem = 4MB
@@ -62,10 +62,10 @@ echo ""
 echo "Next steps:"
 echo "  1. cd $SCRIPT_DIR"
 echo "  2. cargo build --release          # ~10-20 min on RPi 3"
-echo "  3. ./target/release/mtg-price-tracker migrate"
-echo "  4. ./target/release/mtg-price-tracker import"
-echo "  5. ./target/release/mtg-price-tracker serve"
+echo "  3. ./target/release/pi-binder migrate"
+echo "  4. ./target/release/pi-binder import"
+echo "  5. ./target/release/pi-binder serve"
 echo ""
 echo "To set up daily imports, add to crontab:"
 echo "  crontab -e"
-echo "  0 6 * * * $SCRIPT_DIR/scripts/mtg-daily-import.sh >> /var/log/mtg-import.log 2>&1"
+echo "  0 6 * * * $SCRIPT_DIR/scripts/daily-import.sh >> /var/log/pi-binder-import.log 2>&1"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# mtg-daily-import.sh
+# daily-import.sh
 # Run this via cron to import fresh Scryfall data daily.
 #
 # Crontab entry (runs at 6 AM daily):
-#   0 6 * * * /home/pi/mtg-price-tracker/scripts/mtg-daily-import.sh >> /var/log/mtg-import.log 2>&1
+#   0 6 * * * /home/pi/pi-binder/scripts/daily-import.sh >> /var/log/pi-binder-import.log 2>&1
 
 set -euo pipefail
 
@@ -22,10 +22,10 @@ export RUST_LOG="${RUST_LOG:-info}"
 echo "=== MTG Price Import: $(date -Iseconds) ==="
 
 # Run the import subcommand
-if [ -f target/release/mtg-price-tracker ]; then
-    ./target/release/mtg-price-tracker import
-elif [ -f target/debug/mtg-price-tracker ]; then
-    ./target/debug/mtg-price-tracker import
+if [ -f target/release/pi-binder ]; then
+    ./target/release/pi-binder import
+elif [ -f target/debug/pi-binder ]; then
+    ./target/debug/pi-binder import
 else
     echo "ERROR: Binary not found. Run 'cargo build --release' first."
     exit 1

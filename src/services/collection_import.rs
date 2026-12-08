@@ -170,7 +170,7 @@ pub fn parse_csv(text: &str, default_currency: Currency) -> Result<Parsed, Strin
     } else if headers.iter().any(|h| h == "tradelistcount") {
         "Moxfield / Deckbox"
     } else if headers.iter().any(|h| h == "currentunitprice") {
-        "MTG Price Tracker export"
+        "Pi Binder export"
     } else {
         "CSV"
     };
@@ -629,7 +629,7 @@ mod tests {
         let csv = "name,set,collector_number,quantity,foil,condition,purchase_price,purchase_currency,acquired_on,current_unit_price,current_value,currency,price_date,scryfall_id,notes\n\
             \"Card, \"\"The\"\"\",LEA,1,2,true,HP,1.50,USD,2026-01-01,3.00,6.00,EUR,2026-12-08,00000000-0000-0000-0000-000000000001,\"a, b\"\n";
         let p = parse_csv(csv, Currency::Eur).unwrap();
-        assert_eq!(p.source, "MTG Price Tracker export");
+        assert_eq!(p.source, "Pi Binder export");
         let r = &p.rows[0];
         assert_eq!(r.name.as_deref(), Some("Card, \"The\""));
         // purchase_currency wins over the valuation "currency" column

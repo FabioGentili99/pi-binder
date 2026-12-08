@@ -13,7 +13,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 
 const SCRYFALL_BULK_URL: &str = "https://api.scryfall.com/bulk-data";
-const USER_AGENT: &str = concat!("MTGPriceTracker/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("PiBinder/", env!("CARGO_PKG_VERSION"));
 const DOWNLOAD_FILE_NAME: &str = "scryfall-default-cards.download";
 
 /// Cards per DB transaction (and per channel message).
@@ -373,7 +373,7 @@ mod tests {
         } else {
             format!("[{}]", cards.join(",\n"))
         };
-        let path = std::env::temp_dir().join(format!("mtg-importer-test-{}-{}", std::process::id(), name));
+        let path = std::env::temp_dir().join(format!("pi-binder-test-{}-{}", std::process::id(), name));
         let mut f = File::create(&path).unwrap();
         if gzip {
             let mut enc = flate2::write::GzEncoder::new(f, flate2::Compression::fast());
@@ -444,7 +444,7 @@ mod tests {
 
     #[test]
     fn rejects_malformed_json() {
-        let path = std::env::temp_dir().join(format!("mtg-importer-test-{}-bad.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("pi-binder-test-{}-bad.json", std::process::id()));
         std::fs::write(&path, r#"[{"id":"not-a-uuid","name":"x"}]"#).unwrap();
         let (tx, _rx) = mpsc::channel(CHANNEL_CAPACITY);
         let res = parse_cards_streaming(&path, 0, tx);

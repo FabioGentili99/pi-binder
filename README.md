@@ -1,6 +1,6 @@
-# MTG Price Tracker
+# Pi Binder
 
-A lightweight Magic: The Gathering card price history tracker built in Rust, designed to run on a Raspberry Pi 3 (1GB RAM). Fetches daily price data from the [Scryfall API](https://scryfall.com/docs/api) and stores it in PostgreSQL for trend analysis.
+A self-hosted Magic: The Gathering price tracker and collection binder, built in Rust to run on a Raspberry Pi 3 (1GB RAM). It fetches daily prices from the [Scryfall API](https://scryfall.com/docs/api) into PostgreSQL, tracks your collection's value, watches cards for price alerts and shows the market's biggest movers.
 
 ## Features
 
@@ -47,8 +47,8 @@ src/
 migrations/              # SQL schema files
 scripts/
 ├── setup.sh             # One-time RPi setup (postgres, rust, env)
-├── mtg-daily-import.sh  # Cron script for daily data fetch
-└── mtg-tracker.service  # Systemd unit file
+├── daily-import.sh  # Cron script for daily data fetch
+└── pi-binder.service  # Systemd unit file
 static/
 ├── style.css            # Dark minimal stylesheet
 └── chart.js             # Tiny canvas line chart (card + collection pages)
@@ -59,8 +59,8 @@ static/
 ### 1. Setup (Raspberry Pi)
 
 ```bash
-git clone <your-repo> mtg-price-tracker
-cd mtg-price-tracker
+git clone <your-repo> pi-binder
+cd pi-binder
 sudo ./scripts/setup.sh
 ```
 
@@ -74,16 +74,16 @@ cargo build --release    # Takes ~15 min on RPi 3
 
 ```bash
 # Import all cards (~40MB RAM, ~80MB temporary download)
-./target/release/mtg-price-tracker import
+./target/release/pi-binder import
 
 # Or limit for testing
-./target/release/mtg-price-tracker import --limit 5000
+./target/release/pi-binder import --limit 5000
 ```
 
 ### 4. Run the server
 
 ```bash
-./target/release/mtg-price-tracker serve
+./target/release/pi-binder serve
 # → http://your-pi:8080
 ```
 
@@ -92,15 +92,15 @@ cargo build --release    # Takes ~15 min on RPi 3
 ```bash
 crontab -e
 # Add:
-0 6 * * * /home/pi/mtg-price-tracker/scripts/mtg-daily-import.sh >> /var/log/mtg-import.log 2>&1
+0 6 * * * /home/pi/pi-binder/scripts/daily-import.sh >> /var/log/pi-binder-import.log 2>&1
 ```
 
 ### 6. Auto-start on boot (optional)
 
 ```bash
-sudo cp scripts/mtg-tracker.service /etc/systemd/system/
-sudo systemctl enable mtg-tracker
-sudo systemctl start mtg-tracker
+sudo cp scripts/pi-binder.service /etc/systemd/system/
+sudo systemctl enable pi-binder
+sudo systemctl start pi-binder
 ```
 
 ## Configuration
@@ -165,9 +165,9 @@ Each row is matched to a printing by Scryfall ID, then set + collector number, t
 For big files on the Pi there is also a CLI:
 
 ```bash
-./target/release/mtg-price-tracker import-collection ~/manabox.csv --dry-run   # preview only
-./target/release/mtg-price-tracker import-collection ~/manabox.csv             # add
-./target/release/mtg-price-tracker import-collection ~/manabox.csv --replace   # replace
+./target/release/pi-binder import-collection ~/manabox.csv --dry-run   # preview only
+./target/release/pi-binder import-collection ~/manabox.csv             # add
+./target/release/pi-binder import-collection ~/manabox.csv --replace   # replace
 ```
 
 ## Watchlist & price alerts
@@ -185,8 +185,8 @@ Price-target alerts are edge-triggered: they fire on the day the price *crosses*
 To get push notifications, install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy) / [iOS](https://apps.apple.com/app/ntfy/id1625396347)), subscribe to a hard-to-guess topic name (anyone who knows a public ntfy.sh topic can read it), and set `NTFY_URL` in `.env`. Then:
 
 ```bash
-./target/release/mtg-price-tracker alerts --test   # send a test notification
-./target/release/mtg-price-tracker alerts          # re-check rules and push pending alerts now
+./target/release/pi-binder alerts --test   # send a test notification
+./target/release/pi-binder alerts          # re-check rules and push pending alerts now
 ```
 
 If a push fails (e.g. no network), the alerts stay pending and are retried on the next run for up to 7 days.
@@ -198,8 +198,8 @@ If a push fails (e.g. no network), the alerts stay pending and are retried on th
 Schema changes live in `migrations/` as `NNN_description.sql` files and are embedded into the binary at build time. Pending migrations are applied automatically when `serve` or `import` starts, or explicitly:
 
 ```bash
-./target/release/mtg-price-tracker migrate           # apply pending migrations
-./target/release/mtg-price-tracker migrate --status  # list applied / pending
+./target/release/pi-binder migrate           # apply pending migrations
+./target/release/pi-binder migrate --status  # list applied / pending
 ```
 
 Applied versions and their checksums are recorded in the `_sqlx_migrations` table, so each file runs exactly once. **Never edit a migration that has already been applied** (startup will fail with a checksum error): add a new numbered file instead. Remember to rebuild after adding a migration.

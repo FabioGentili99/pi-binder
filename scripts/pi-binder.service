@@ -1,14 +1,14 @@
 [Unit]
-Description=MTG Price Tracker Web Server
+Description=Pi Binder web server (MTG prices and collection)
 After=network.target postgresql.service
 Requires=postgresql.service
 
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/home/pi/mtg-price-tracker
-EnvironmentFile=/home/pi/mtg-price-tracker/.env
-ExecStart=/home/pi/mtg-price-tracker/target/release/mtg-price-tracker serve
+WorkingDirectory=/home/pi/pi-binder
+EnvironmentFile=/home/pi/pi-binder/.env
+ExecStart=/home/pi/pi-binder/target/release/pi-binder serve
 Restart=on-failure
 RestartSec=5
 

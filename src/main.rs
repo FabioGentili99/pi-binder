@@ -9,7 +9,7 @@ use actix_web::{web, App, HttpServer};
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "mtg-price-tracker", about = "MTG card price tracker")]
+#[command(name = "pi-binder", about = "Pi Binder: self-hosted MTG price tracker and collection binder")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,

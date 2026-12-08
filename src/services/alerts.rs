@@ -88,8 +88,8 @@ async fn pending_alerts(pool: &PgPool) -> Result<Vec<PriceAlert>, sqlx::Error> {
 /// Build the notification title and body for a set of alerts.
 pub fn build_digest(alerts: &[PriceAlert]) -> (String, String) {
     let title = match alerts.len() {
-        1 => "MTG price alert".to_string(),
-        n => format!("MTG price alerts: {} triggered", n),
+        1 => "Pi Binder price alert".to_string(),
+        n => format!("Pi Binder: {} price alerts", n),
     };
 
     let mut body = String::new();
@@ -195,7 +195,7 @@ pub async fn send_test() -> Result<(), BoxError> {
     let notifier = Notifier::from_env().ok_or("NTFY_URL is not set")?;
     notifier
         .send(
-            "MTG Price Tracker",
+            "Pi Binder",
             "Test notification: price alerts are set up correctly.",
             "white_check_mark",
         )
@@ -244,11 +244,11 @@ mod tests {
     #[test]
     fn digest_single_and_multiple() {
         let (title, body) = build_digest(&[alert("above", "500", "512.30", Some("480"))]);
-        assert_eq!(title, "MTG price alert");
+        assert_eq!(title, "Pi Binder price alert");
         assert_eq!(body, "\u{2191} Lightning Bolt (LEA) rose to $512.30 (alert at >= $500.00)");
 
         let (title, body) = build_digest(&[alert("above", "1", "2", None), alert("below", "5", "4", None)]);
-        assert_eq!(title, "MTG price alerts: 2 triggered");
+        assert_eq!(title, "Pi Binder: 2 price alerts");
         assert_eq!(body.lines().count(), 2);
     }
 

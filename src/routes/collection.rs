@@ -246,7 +246,7 @@ pub async fn export_csv(pool: web::Data<PgPool>, currency: web::Data<Currency>) 
     let lots = collection::fetch_lots(&pool, **currency, None)
         .await
         .map_err(actix_web::error::ErrorInternalServerError)?;
-    let filename = format!("mtg-collection-{}.csv", chrono::Local::now().format("%Y-%m-%d"));
+    let filename = format!("pi-binder-collection-{}.csv", chrono::Local::now().format("%Y-%m-%d"));
     Ok(HttpResponse::Ok()
         .content_type("text/csv; charset=utf-8")
         .insert_header((header::CONTENT_DISPOSITION, format!("attachment; filename=\"{}\"", filename)))
