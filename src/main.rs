@@ -30,6 +30,13 @@ enum Commands {
         #[arg(long)]
         status: bool,
     },
+    /// Check watchlist price alerts for the latest prices and push pending
+    /// notifications (also runs automatically after `import`)
+    Alerts {
+        /// Only send a test notification to verify NTFY_URL
+        #[arg(long)]
+        test: bool,
+    },
 }
 
 #[tokio::main]
@@ -41,11 +48,19 @@ async fn main() {
     }
 }
 
-async fn run() -> Result<(), Box<dyn std::error::Error>> {
+async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     dotenvy::dotenv().ok();
     env_logger::init();
 
     let cli = Cli::parse();
+
+    // Needs no database.
+    if let Some(Commands::Alerts { test: true }) = cli.command {
+        services::alerts::send_test().await?;
+        println!("Test notification sent.");
+        return Ok(());
+    }
+
     let database_url = std::env::var("DATABASE_URL")
         .expect("DATABASE_URL must be set");
 
@@ -73,6 +88,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             };
             let count = services::importer::import_from_scryfall(&pool, batch).await?;
             log::info!("Imported {} cards.", count);
+
+            // The import itself succeeded; an alert failure (e.g. ntfy
+            // unreachable) is logged and retried on the next run.
+            if let Err(e) = services::alerts::run(&pool).await {
+                log::error!("Price alert check failed: {}", e);
+            }
+        }
+        Commands::Alerts { .. } => {
+            db::run_migrations(&pool).await?;
+            services::alerts::run(&pool).await?;
         }
         Commands::Serve => {
             // Ensure tables exist before serving
@@ -90,6 +115,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .route("/search", web::get().to(routes::search))
                     .route("/card/{id}", web::get().to(routes::card_detail))
                     .route("/movers", web::get().to(routes::movers))
+                    .route("/watchlist", web::get().to(routes::watchlist::index))
+                    .route("/watchlist/{id}/add", web::post().to(routes::watchlist::add))
+                    .route("/watchlist/{id}/remove", web::post().to(routes::watchlist::remove))
+                    .route("/watchlist/{id}/alerts", web::post().to(routes::watchlist::update_alerts))
                     .service(Files::new("/static", "static").show_files_listing())
             })
             .workers(2) // Keep low for RPi 3

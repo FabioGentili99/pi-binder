@@ -404,6 +404,55 @@ canvas { display: block; width: 100%; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
 
+/* ── Buttons & Watchlist ─────────────────────── */
+.btn {
+    padding: 0.45rem 0.9rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.btn:hover { border-color: var(--accent); background: var(--bg-hover); }
+.btn-active { border-color: var(--accent); color: var(--accent); }
+.btn-small { padding: 0.25rem 0.6rem; font-size: 0.75rem; }
+.btn-ghost { background: transparent; color: var(--text-dim); }
+.btn-ghost:hover { color: var(--loss); border-color: var(--loss); }
+
+.watch-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+.watch-link { font-size: 0.8rem; }
+
+.watchlist-table td { vertical-align: middle; }
+.watchlist-table .set-badge { margin-left: 0.3rem; }
+.alert-input {
+    width: 5.5rem;
+    padding: 0.3rem 0.5rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.8rem;
+}
+.alert-input:focus { outline: none; border-color: var(--accent); }
+.row-actions { white-space: nowrap; }
+.row-actions form { display: inline; }
+.hint { color: var(--text-dim); font-size: 0.75rem; margin-top: 0.6rem; }
+.dim-text { color: var(--text-dim); }
+code {
+    background: rgba(255,255,255,0.06);
+    padding: 0.05rem 0.35rem;
+    border-radius: 3px;
+}
+
 /* ── Footer ───────────────────────────────────── */
 .footer {
     text-align: center;

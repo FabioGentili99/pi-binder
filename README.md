@@ -7,6 +7,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 - **Card search** — indexed substring search by card name, with typo-tolerant fallback ("lightening bolt" → Lightning Bolt)
 - **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with interactive chart
 - **Daily movers** — biggest price gainers and losers at a glance
+- **Watchlist & price alerts** — watch cards and get notified (via [ntfy](https://ntfy.sh)) when a price crosses a target or moves sharply in a day
 - **Minimal footprint** — optimized for Raspberry Pi 3; the import streams the Scryfall bulk file card by card (~40MB peak RAM)
 - **No JavaScript frameworks** — pure HTML/CSS with a tiny inline canvas chart
 - **Dark, minimal UI** — monospace aesthetic, fast page loads
@@ -18,15 +19,19 @@ src/
 ├── main.rs              # CLI entry: serve | import | migrate
 ├── db/mod.rs            # Pool creation, embedded migrations (sqlx)
 ├── models/mod.rs        # DB models + Scryfall API types
-├── routes/mod.rs        # Actix-web handlers (index, search, card, movers)
+├── routes/
+│   ├── mod.rs           # Actix-web handlers (index, search, card, movers)
+│   └── watchlist.rs     # Watchlist + alert rule handlers
 ├── services/
-│   └── importer.rs      # Streaming Scryfall bulk data importer
+│   ├── importer.rs      # Streaming Scryfall bulk data importer
+│   └── alerts.rs        # Watchlist alert evaluation + ntfy notifications
 └── templates/           # Askama HTML templates
     ├── base.html
     ├── index.html
     ├── search.html
     ├── card_detail.html
-    └── movers.html
+    ├── movers.html
+    └── watchlist.html
 migrations/              # SQL schema files
 scripts/
 ├── setup.sh             # One-time RPi setup (postgres, rust, env)
@@ -95,6 +100,9 @@ Edit `.env` (copied from `.env.example` during setup):
 | `BIND_ADDRESS` | `0.0.0.0:8080` | Server listen address |
 | `RUST_LOG` | `info` | Log level |
 | `IMPORT_BATCH_SIZE` | `0` | Max cards per import (0 = all) |
+| `NTFY_URL` | *(unset)* | ntfy topic URL for price alert push notifications, e.g. `https://ntfy.sh/<long-random-topic>`. Unset = alerts only shown on `/watchlist` |
+| `NTFY_TOKEN` | *(unset)* | Access token, if the ntfy topic is protected |
+| `PUBLIC_BASE_URL` | *(unset)* | e.g. `http://raspberrypi.local:8080`; tapping a notification opens the watchlist |
 | `IMPORT_TMP_DIR` | `.` | Where the bulk file is downloaded during import (deleted afterwards). Avoid a tmpfs `/tmp`, which uses RAM |
 
 ## Dependencies (Rust crates)
@@ -121,6 +129,29 @@ The project is structured for future deck-building features:
 2. **Routes**: Add new handler functions in `src/routes/` and wire them in `main.rs`.
 3. **Models**: Extend `src/models/mod.rs` with new structs.
 4. **Templates**: Add new `.html` files in `src/templates/`. The `base.html` navbar can be extended with new links.
+
+## Watchlist & price alerts
+
+Open a card and click **Add to watchlist**, then set alert rules on the `/watchlist` page (USD non-foil prices):
+
+| Rule | Fires when |
+|---|---|
+| **Alert ≥ $** | the price rises to or above the target |
+| **Alert ≤ $** | the price falls to or below the target |
+| **Day ±%** | the price changes by at least this percentage since the previous snapshot |
+
+Price-target alerts are edge-triggered: they fire on the day the price *crosses* the target, not every day it stays past it. Rules are checked automatically after every `import`; triggered alerts are listed on `/watchlist` and, if `NTFY_URL` is set, pushed as a single digest notification.
+
+To get push notifications, install the ntfy app ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy) / [iOS](https://apps.apple.com/app/ntfy/id1625396347)), subscribe to a hard-to-guess topic name (anyone who knows a public ntfy.sh topic can read it), and set `NTFY_URL` in `.env`. Then:
+
+```bash
+./target/release/mtg-price-tracker alerts --test   # send a test notification
+./target/release/mtg-price-tracker alerts          # re-check rules and push pending alerts now
+```
+
+If a push fails (e.g. no network), the alerts stay pending and are retried on the next run for up to 7 days.
+
+> The web UI has no login. Anyone who can reach the server can edit the watchlist, so keep it on your LAN (or behind a reverse proxy with auth).
 
 ## Database migrations
 

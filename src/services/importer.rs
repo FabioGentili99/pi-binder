@@ -305,13 +305,7 @@ async fn insert_batch(pool: &PgPool, cards: &[ScryfallCard]) -> Result<(), sqlx:
 ///
 /// The download is written to `$IMPORT_TMP_DIR` (default: current directory).
 /// Avoid pointing it at a tmpfs `/tmp`, which lives in RAM.
-pub async fn import_from_scryfall(pool: &PgPool, batch_limit: usize) -> Result<usize, Box<dyn std::error::Error>> {
-    run_import(pool, batch_limit)
-        .await
-        .map_err(|e| e as Box<dyn std::error::Error>)
-}
-
-async fn run_import(pool: &PgPool, batch_limit: usize) -> Result<usize, BoxError> {
+pub async fn import_from_scryfall(pool: &PgPool, batch_limit: usize) -> Result<usize, BoxError> {
     let client = reqwest::Client::builder().user_agent(USER_AGENT).build()?;
 
     log::info!("Fetching bulk data manifest...");

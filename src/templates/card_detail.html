@@ -26,6 +26,20 @@
             <a href="{{ card.scryfall_uri.as_deref().unwrap_or_default() }}" target="_blank" rel="noopener" class="external-link">View on Scryfall ↗</a>
             {% endif %}
 
+            <div class="watch-actions">
+                {% if watching %}
+                <form action="/watchlist/{{ card.id }}/remove" method="post">
+                    <input type="hidden" name="redirect" value="/card/{{ card.id }}">
+                    <button type="submit" class="btn btn-active">★ Watching</button>
+                </form>
+                <a href="/watchlist#card-{{ card.id }}" class="watch-link">Set price alerts →</a>
+                {% else %}
+                <form action="/watchlist/{{ card.id }}/add" method="post">
+                    <button type="submit" class="btn">☆ Add to watchlist</button>
+                </form>
+                {% endif %}
+            </div>
+
             {% if !prices.is_empty() %}
             <div class="current-prices">
                 {% if prices[0].price_usd.is_some() %}

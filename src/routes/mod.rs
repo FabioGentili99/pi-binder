@@ -5,6 +5,8 @@ use uuid::Uuid;
 
 use crate::models::{Card, CardSearchResult, PriceMover, PricePoint};
 
+pub mod watchlist;
+
 // ── Template structs ──────────────────────────────────────────────
 
 #[derive(Template)]
@@ -33,6 +35,7 @@ struct CardDetailTemplate {
     card: Card,
     prices: Vec<PricePoint>,
     prices_reversed: Vec<PricePoint>,
+    watching: bool,
 }
 
 #[derive(Template)]
@@ -219,10 +222,17 @@ pub async fn card_detail(
     let mut prices_reversed = prices.clone();
     prices_reversed.reverse();
 
+    let watching: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM watchlist WHERE card_id = $1)")
+        .bind(card_id)
+        .fetch_one(pool.get_ref())
+        .await
+        .unwrap_or(false);
+
     let tmpl = CardDetailTemplate {
         card,
         prices,
         prices_reversed,
+        watching,
     };
 
     Ok(HttpResponse::Ok()

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Watchlist — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Watchlist</h1>
+    <p class="subtitle">
+        Track cards and get alerted when the USD price crosses a target or moves sharply in a day.
+        Alerts are checked after each daily import.
+        {% if notifications_enabled %}
+        Push notifications: <span class="gain">on</span> (ntfy).
+        {% else %}
+        Push notifications: <span class="dim-text">off</span>. Set <code>NTFY_URL</code> to enable.
+        {% endif %}
+    </p>
+</section>
+
+{% if entries.is_empty() %}
+<p class="empty-state">Your watchlist is empty. <a href="/search">Search for a card</a> and click "Add to watchlist".</p>
+{% else %}
+<section>
+    <h2 class="section-title">Watched cards ({{ entries.len() }})</h2>
+    <div class="table-wrap">
+        <table class="price-table watchlist-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Card</th>
+                    <th>Price</th>
+                    <th>Day</th>
+                    <th>Since added</th>
+                    <th title="Alert when the price rises to or above this">Alert ≥ $</th>
+                    <th title="Alert when the price falls to or below this">Alert ≤ $</th>
+                    <th title="Alert when the price changes by at least this % in one day">Day ±%</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in entries %}
+                <tr id="card-{{ e.card_id }}">
+                    <td>
+                        {% if e.image_uri.is_some() %}
+                        <img src="{{ e.image_uri.as_deref().unwrap_or_default() }}" alt="" class="table-thumb">
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="/card/{{ e.card_id }}">{{ e.name }}</a>
+                        <span class="set-badge">{{ e.set_code_upper() }}</span>
+                    </td>
+                    <td title="{{ e.price_date_display() }}">{{ e.current_display() }}</td>
+                    <td class="{{ e.daily_change_class() }}">{{ e.daily_change_display() }}</td>
+                    <td class="{{ e.since_added_class() }}" title="Added {{ e.added_on() }} at {{ e.added_price_display() }}">{{ e.since_added_display() }}</td>
+                    <td><input form="alerts-{{ e.card_id }}" name="above" value="{{ e.above_input() }}" inputmode="decimal" class="alert-input" placeholder="—" aria-label="Alert when price is at or above"></td>
+                    <td><input form="alerts-{{ e.card_id }}" name="below" value="{{ e.below_input() }}" inputmode="decimal" class="alert-input" placeholder="—" aria-label="Alert when price is at or below"></td>
+                    <td><input form="alerts-{{ e.card_id }}" name="pct" value="{{ e.pct_input() }}" inputmode="decimal" class="alert-input" placeholder="—" aria-label="Alert on daily change percent"></td>
+                    <td class="row-actions">
+                        <form id="alerts-{{ e.card_id }}" action="/watchlist/{{ e.card_id }}/alerts" method="post">
+                            <button type="submit" class="btn btn-small">Save</button>
+                        </form>
+                        <form action="/watchlist/{{ e.card_id }}/remove" method="post">
+                            <button type="submit" class="btn btn-small btn-ghost" title="Remove from watchlist">✕</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="hint">Leave a field empty to disable that alert. Price alerts fire on the day the price crosses the target, not every day it stays past it.</p>
+</section>
+{% endif %}
+
+<section>
+    <h2 class="section-title">Recent alerts (30 days)</h2>
+    {% if alerts.is_empty() %}
+    <p class="empty-state">No alerts triggered yet.</p>
+    {% else %}
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Card</th>
+                    <th>Alert</th>
+                    <th>Pushed</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr>
+                    <td>{{ a.triggered_on }}</td>
+                    <td>
+                        <a href="/card/{{ a.card_id }}">{{ a.name }}</a>
+                        <span class="set-badge">{{ a.set_code_upper() }}</span>
+                    </td>
+                    <td class="{% if a.is_up() %}gain{% else %}loss{% endif %}">{% if a.is_up() %}↑{% else %}↓{% endif %} {{ a.description() }}</td>
+                    <td class="dim-text">{% if a.notified() %}✓{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
