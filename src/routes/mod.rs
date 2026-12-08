@@ -10,6 +10,7 @@ pub mod form;
 pub mod watchlist;
 
 use crate::currency::Currency;
+use crate::services::card_page;
 use crate::services::collection::{fetch_lots, LotView, CONDITIONS};
 
 // ── Template structs ──────────────────────────────────────────────
@@ -38,8 +39,16 @@ struct SearchTemplate {
 #[template(path = "card_detail.html")]
 struct CardDetailTemplate {
     card: Card,
+    /// Newest first, for the table.
     prices: Vec<PricePoint>,
-    prices_reversed: Vec<PricePoint>,
+    /// (date, price, 7-day moving average), oldest first.
+    chart: Vec<(String, String, String)>,
+    currency_symbol: &'static str,
+    stats: Vec<card_page::StatRow>,
+    printings: Vec<card_page::Printing>,
+    printings_total: i64,
+    legalities: Vec<card_page::Legality>,
+    buy_links: Vec<card_page::BuyLink>,
     watching: bool,
     owned: Vec<LotView>,
     currency_code: &'static str,
@@ -215,13 +224,13 @@ pub async fn card_detail(
         return Ok(HttpResponse::NotFound().body("Card not found"));
     };
 
-    let prices: Vec<PricePoint> = sqlx::query_as(
+    // Full history, oldest first: at most one row per day.
+    let history: Vec<PricePoint> = sqlx::query_as(
         r#"
         SELECT recorded_at, price_usd, price_usd_foil, price_eur, price_eur_foil, price_tix
         FROM price_history
         WHERE card_id = $1
-        ORDER BY recorded_at DESC
-        LIMIT 365
+        ORDER BY recorded_at
         "#,
     )
     .bind(card_id)
@@ -229,8 +238,34 @@ pub async fn card_detail(
     .await
     .unwrap_or_default();
 
-    let mut prices_reversed = prices.clone();
-    prices_reversed.reverse();
+    let series = |pick: fn(&PricePoint) -> Option<rust_decimal::Decimal>| -> Vec<_> {
+        history.iter().filter_map(|p| pick(p).map(|v| (p.recorded_at, v))).collect()
+    };
+    let usd_series = series(|p| p.price_usd);
+    let eur_series = series(|p| p.price_eur);
+    let stats = card_page::stat_rows(&card_page::price_stats(&usd_series), &card_page::price_stats(&eur_series));
+
+    // Chart (last 365 points) in the configured currency, with a 7-day moving average.
+    let chart_series = match **currency {
+        Currency::Usd => &usd_series,
+        Currency::Eur => &eur_series,
+    };
+    let chart_series = &chart_series[chart_series.len().saturating_sub(365)..];
+    let chart: Vec<(String, String, String)> = chart_series
+        .iter()
+        .zip(card_page::moving_average(chart_series, 7))
+        .map(|((d, v), ma)| (d.to_string(), format!("{:.2}", v), format!("{:.2}", ma)))
+        .collect();
+
+    // Table: newest first, last 365 days of snapshots.
+    let prices: Vec<PricePoint> = history.iter().rev().take(365).cloned().collect();
+
+    let (printings, printings_total) = match card.oracle_id {
+        Some(oracle_id) => card_page::fetch_printings(pool.get_ref(), oracle_id).await.unwrap_or_default(),
+        None => (vec![], 0),
+    };
+    let legalities = card_page::legalities(&card.legalities);
+    let buy_links = card_page::buy_links(&card.name, &card.purchase_uris);
 
     let watching: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM watchlist WHERE card_id = $1)")
         .bind(card_id)
@@ -249,7 +284,13 @@ pub async fn card_detail(
     let tmpl = CardDetailTemplate {
         card,
         prices,
-        prices_reversed,
+        chart,
+        currency_symbol: currency.symbol(),
+        stats,
+        printings,
+        printings_total,
+        legalities,
+        buy_links,
         watching,
         owned,
         currency_code: currency.code(),

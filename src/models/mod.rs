@@ -27,6 +27,8 @@ pub struct Card {
     pub layout: Option<String>,
     pub legalities: Option<serde_json::Value>,
     pub updated_at: DateTime<Utc>,
+    pub purchase_uris: Option<serde_json::Value>,
+    pub image_uri_normal: Option<String>,
 }
 
 impl Card {
@@ -74,12 +76,6 @@ impl PricePoint {
         match &self.price_tix {
             Some(v) => v.to_string(),
             None => "\u{2014}".to_string(),
-        }
-    }
-    pub fn usd_value(&self) -> String {
-        match &self.price_usd {
-            Some(v) => v.to_string(),
-            None => String::new(),
         }
     }
 }
@@ -347,6 +343,7 @@ pub struct ScryfallCard {
     pub layout: Option<String>,
     pub legalities: Option<serde_json::Value>,
     pub prices: Option<ScryfallPrices>,
+    pub purchase_uris: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -370,16 +367,23 @@ pub struct ScryfallPrices {
 }
 
 impl ScryfallCard {
+    /// Card image of one size; double-faced cards keep images per face,
+    /// so fall back to the front face.
+    fn image(&self, pick: fn(&ScryfallImageUris) -> Option<String>) -> Option<String> {
+        self.image_uris.as_ref().and_then(pick).or_else(|| {
+            self.card_faces
+                .as_ref()
+                .and_then(|faces| faces.first())
+                .and_then(|f| f.image_uris.as_ref())
+                .and_then(pick)
+        })
+    }
+
     pub fn small_image_uri(&self) -> Option<String> {
-        self.image_uris
-            .as_ref()
-            .and_then(|u| u.small.clone())
-            .or_else(|| {
-                self.card_faces
-                    .as_ref()
-                    .and_then(|faces| faces.first())
-                    .and_then(|f| f.image_uris.as_ref())
-                    .and_then(|u| u.small.clone())
-            })
+        self.image(|u| u.small.clone())
+    }
+
+    pub fn normal_image_uri(&self) -> Option<String> {
+        self.image(|u| u.normal.clone())
     }
 }

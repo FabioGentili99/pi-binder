@@ -6,8 +6,8 @@
 <section class="card-detail">
     <div class="card-detail-header">
         <div class="card-image-wrap">
-            {% if card.image_uri.is_some() %}
-            <img src="{{ card.image_uri.as_deref().unwrap_or_default() }}" alt="{{ card.name }}" class="card-image-large">
+            {% if let Some(src) = card.image_uri_normal.as_deref().or(card.image_uri.as_deref()) %}
+            <img src="{{ src }}" alt="{{ card.name }}" class="card-image-large">
             {% endif %}
         </div>
         <div class="card-meta">
@@ -60,6 +60,28 @@
                     <span class="price-value">{{ prices[0].eur_display() }}</span>
                 </div>
                 {% endif %}
+                {% if prices[0].price_eur_foil.is_some() %}
+                <div class="price-tag foil">
+                    <span class="price-label">EUR Foil</span>
+                    <span class="price-value">{{ prices[0].eur_foil_display() }}</span>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="buy-links">
+                {% for b in buy_links %}
+                <a href="{{ b.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-small"
+                   title="{% if b.direct %}Open this printing on {{ b.label }}{% else %}Search {{ b.label }} for this card name{% endif %}">
+                    {% if b.direct %}Buy on{% else %}Search{% endif %} {{ b.label }} ↗</a>
+                {% endfor %}
+            </div>
+
+            {% if !legalities.is_empty() %}
+            <div class="legalities">
+                {% for l in legalities %}
+                <span class="legality {{ l.class }}" title="{{ l.format }}: {{ l.status }}">{{ l.format }}</span>
+                {% endfor %}
             </div>
             {% endif %}
         </div>
@@ -113,12 +135,64 @@
     </details>
 </section>
 
-{% if prices.len() > 1 %}
+{% if !prices.is_empty() %}
 <section>
-    <h2 class="section-title">Price History (USD)</h2>
+    <h2 class="section-title">Price Stats</h2>
+    <div class="table-wrap">
+        <table class="price-table stats-table">
+            <thead><tr><th></th><th>USD (TCGplayer)</th><th>EUR (Cardmarket)</th></tr></thead>
+            <tbody>
+                {% for r in stats %}
+                <tr>
+                    <td class="dim-text">{{ r.label }}</td>
+                    <td class="{{ r.usd_class }}">{{ r.usd }}</td>
+                    <td class="{{ r.eur_class }}">{{ r.eur }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="hint">Non-foil prices over all recorded history. Averages cover the last 7 / 30 calendar days of snapshots.</p>
+</section>
+{% endif %}
+
+{% if chart.len() > 1 %}
+<section>
+    <h2 class="section-title">Price History ({{ currency_code }})</h2>
     <div class="chart-container">
         <canvas id="priceChart"></canvas>
     </div>
+    <p class="hint"><span class="legend-line"></span> price &nbsp; <span class="legend-line dashed"></span> 7-day moving average</p>
+</section>
+{% endif %}
+
+{% if printings.len() > 1 %}
+<section>
+    <h2 class="section-title">All printings ({{ printings_total }})</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead><tr><th>Set</th><th>#</th><th>Released</th><th>Rarity</th><th>USD</th><th>EUR</th><th>Owned</th></tr></thead>
+            <tbody>
+                {% for p in printings %}
+                <tr{% if p.id == card.id %} class="current-row"{% endif %}>
+                    <td>
+                        {% if p.id == card.id %}<strong>{{ p.set_name }}</strong>{% else %}<a href="/card/{{ p.id }}">{{ p.set_name }}</a>{% endif %}
+                        <span class="set-badge">{{ p.set_code_upper() }}</span>
+                    </td>
+                    <td>{{ p.collector_number }}</td>
+                    <td>{{ p.released() }}</td>
+                    <td>{{ p.rarity }}</td>
+                    <td>{{ p.usd() }}</td>
+                    <td>{{ p.eur() }}</td>
+                    <td>{% if p.owned > 0 %}{{ p.owned }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if printings_total > printings.len() as i64 %}
+    <p class="hint">Showing the {{ printings.len() }} most recent of {{ printings_total }} printings.</p>
+    {% endif %}
 </section>
 {% endif %}
 
@@ -156,16 +230,14 @@
 {% endblock %}
 
 {% block scripts %}
-{% if prices.len() > 1 %}
+{% if chart.len() > 1 %}
 <script src="/static/chart.js"></script>
 <script>
 drawPriceChart('priceChart', [
-    {% for p in prices_reversed %}
-    {% if p.price_usd.is_some() %}
-    { date: '{{ p.recorded_at }}', value: {{ p.usd_value() }} },
-    {% endif %}
+    {% for (date, value, avg) in chart %}
+    { date: '{{ date }}', value: {{ value }}, avg: {{ avg }} },
     {% endfor %}
-], '$');
+], '{{ currency_symbol }}');
 </script>
 {% endif %}
 {% endblock %}

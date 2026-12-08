@@ -225,8 +225,9 @@ async fn insert_batch(pool: &PgPool, cards: &[ScryfallCard]) -> Result<(), sqlx:
             r#"
             INSERT INTO cards (id, oracle_id, name, set_code, set_name, collector_number,
                 rarity, mana_cost, cmc, type_line, oracle_text, colors, color_identity,
-                image_uri, scryfall_uri, released_at, layout, legalities, updated_at)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
+                image_uri, scryfall_uri, released_at, layout, legalities,
+                purchase_uris, image_uri_normal, updated_at)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW())
             ON CONFLICT (id) DO UPDATE SET
                 name = EXCLUDED.name,
                 set_name = EXCLUDED.set_name,
@@ -239,6 +240,9 @@ async fn insert_batch(pool: &PgPool, cards: &[ScryfallCard]) -> Result<(), sqlx:
                 color_identity = EXCLUDED.color_identity,
                 image_uri = EXCLUDED.image_uri,
                 legalities = EXCLUDED.legalities,
+                scryfall_uri = EXCLUDED.scryfall_uri,
+                purchase_uris = EXCLUDED.purchase_uris,
+                image_uri_normal = EXCLUDED.image_uri_normal,
                 updated_at = NOW()
             "#,
         )
@@ -260,6 +264,8 @@ async fn insert_batch(pool: &PgPool, cards: &[ScryfallCard]) -> Result<(), sqlx:
         .bind(released)
         .bind(&card.layout)
         .bind(&card.legalities)
+        .bind(&card.purchase_uris)
+        .bind(card.normal_image_uri())
         .execute(&mut *tx)
         .await?;
 

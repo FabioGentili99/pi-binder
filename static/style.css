@@ -538,3 +538,27 @@ a.btn { display: inline-block; text-decoration: none; }
     .current-prices { justify-content: center; }
     .card-grid { grid-template-columns: 1fr; }
 }
+
+/* ── Card page extras ────────────────────────── */
+.buy-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.legalities { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.9rem; }
+.legality {
+    font-size: 0.7rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    letter-spacing: 0.03em;
+}
+.legality.legal { color: var(--gain); background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.3); }
+.legality.banned { color: var(--loss); background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.3); }
+.legality.restricted { color: #e0b84f; background: rgba(224,184,79,0.12); border-color: rgba(224,184,79,0.3); }
+.legality.not-legal { color: var(--text-dim); }
+.stats-table td:first-child { width: 11rem; }
+.current-row { background: rgba(0,200,120,0.06); }
+.legend-line {
+    display: inline-block;
+    width: 1.4rem;
+    vertical-align: middle;
+    border-top: 2px solid var(--accent);
+}
+.legend-line.dashed { border-top: 2px dashed #e0b84f; }

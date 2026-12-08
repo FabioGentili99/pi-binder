@@ -1,5 +1,6 @@
 // Tiny dependency-free line chart used by the card and collection pages.
-// data: [{ date: 'YYYY-MM-DD', value: Number }, ...] oldest first.
+// data: [{ date: 'YYYY-MM-DD', value: Number, avg?: Number }, ...] oldest first.
+// When points carry `avg`, it is drawn as a dashed moving-average line.
 function drawPriceChart(canvasId, data, symbol) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || data.length < 2) return;
@@ -11,7 +12,8 @@ function drawPriceChart(canvasId, data, symbol) {
     canvas.height = H;
     const pad = { top: 20, right: 20, bottom: 40, left: 70 };
 
-    const vals = data.map(d => d.value);
+    const hasAvg = data.every(d => typeof d.avg === 'number');
+    const vals = data.map(d => d.value).concat(hasAvg ? data.map(d => d.avg) : []);
     const minV = Math.min(...vals) * 0.95;
     const maxV = Math.max(...vals) * 1.05;
     const rangeV = maxV - minV || 1;
@@ -61,6 +63,17 @@ function drawPriceChart(canvasId, data, symbol) {
     ctx.strokeStyle = '#00c878';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    if (hasAvg) {
+        ctx.beginPath();
+        ctx.moveTo(x(0), y(data[0].avg));
+        for (let i = 1; i < data.length; i++) ctx.lineTo(x(i), y(data[i].avg));
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#e0b84f';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
 
     for (let i = 0; i < data.length; i++) {
         ctx.beginPath();
