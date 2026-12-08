@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Import collection — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Import collection</h1>
+    <p class="subtitle">
+        Upload a CSV export from ManaBox, Moxfield, Deckbox, this app's own export, or any spreadsheet with a header row.
+        You'll see a preview before anything is saved.
+    </p>
+</section>
+
+{% if let Some(err) = error %}
+<p class="notice notice-error">{{ err }}</p>
+{% endif %}
+
+{% match preview %}
+{% when None %}
+<section>
+    <form action="/collection/import" method="post" enctype="multipart/form-data" class="lot-form import-form">
+        <label class="wide">CSV file <input type="file" name="file" accept=".csv,.tsv,.txt,text/csv"></label>
+        <label class="wide">…or paste CSV text
+            <textarea name="text" rows="8" placeholder="Name,Set code,Collector number,Quantity,Foil,Condition,Purchase price&#10;Counterspell,DMR,45,4,normal,near_mint,2.00"></textarea>
+        </label>
+        <button type="submit" class="btn btn-active">Preview import</button>
+    </form>
+</section>
+
+<section>
+    <h2 class="section-title">Recognized columns</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead><tr><th>Field</th><th>Header names (case and spacing ignored)</th></tr></thead>
+            <tbody>
+                <tr><td>Card <small class="dim-text">(required)</small></td><td>Scryfall ID, Name / Card Name — at least one</td></tr>
+                <tr><td>Printing</td><td>Set code / Edition / Set, Set name, Collector number / Card number</td></tr>
+                <tr><td>Quantity</td><td>Quantity / Count / Qty (default 1)</td></tr>
+                <tr><td>Foil</td><td>Foil / Finish: foil, etched, true, yes → foil</td></tr>
+                <tr><td>Condition</td><td>NM, LP, MP, HP, DMG or names like "Near Mint", "lightly_played", "Excellent" (default NM)</td></tr>
+                <tr><td>Price paid</td><td>Purchase price / Price paid / My price (per card)</td></tr>
+                <tr><td>Currency</td><td>Purchase price currency / Currency: USD or EUR (default {{ currency_code }})</td></tr>
+                <tr><td>Acquired on</td><td>Acquired on / Purchase date / Date added (YYYY-MM-DD)</td></tr>
+                <tr><td>Notes</td><td>Notes / Comment</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="hint">Cards are matched by Scryfall ID, then set + collector number, then set + name, then name alone (the newest printing is picked and flagged). Etched foils are valued at the foil price.</p>
+</section>
+
+{% when Some(p) %}
+<div class="stats-row">
+    <div class="stat-card"><span class="stat-value">{{ p.total_lots }}</span><span class="stat-label">Entries to import</span></div>
+    <div class="stat-card"><span class="stat-value">{{ p.total_cards }}</span><span class="stat-label">Cards</span></div>
+    <div class="stat-card"><span class="stat-value{% if p.guessed > 0 %} warn-text{% endif %}">{{ p.guessed }}</span><span class="stat-label">Guessed printings</span></div>
+    <div class="stat-card"><span class="stat-value{% if p.skipped > 0 %} loss{% endif %}">{{ p.skipped }}</span><span class="stat-label">Skipped rows</span></div>
+</div>
+<p class="hint">Detected format: {{ p.source }}.</p>
+
+{% if p.total_lots > 0 %}
+<section>
+    <form action="/collection/import/confirm" method="post" class="lot-form confirm-form">
+        <input type="hidden" name="lots" value="{{ p.lots_json }}">
+        <label class="checkbox"><input type="radio" name="mode" value="add" checked> Add to my collection{% if existing_lots > 0 %} ({{ existing_lots }} existing entries kept){% endif %}</label>
+        {% if existing_lots > 0 %}
+        <label class="checkbox"><input type="radio" name="mode" value="replace"> Replace my collection (deletes the {{ existing_lots }} existing entries)</label>
+        {% endif %}
+        <button type="submit" class="btn btn-active">Import {{ p.total_lots }} entries</button>
+        <a href="/collection/import" class="btn">Start over</a>
+    </form>
+</section>
+{% endif %}
+
+{% if !p.issues.is_empty() %}
+<section>
+    <h2 class="section-title">Notes &amp; skipped rows ({{ p.issues.len() }})</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead><tr><th>Line</th><th></th><th>Message</th></tr></thead>
+            <tbody>
+                {% for i in p.issues %}
+                <tr>
+                    <td>{{ i.line }}</td>
+                    <td>{% if i.skipped %}<span class="loss">skipped</span>{% else %}<span class="warn-text">note</span>{% endif %}</td>
+                    <td>{{ i.message }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if !p.rows.is_empty() %}
+<section>
+    <h2 class="section-title">Preview</h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead><tr><th>Line</th><th>Card</th><th>Qty</th><th>Finish</th><th>Cond.</th><th>Paid</th><th>Matched by</th></tr></thead>
+            <tbody>
+                {% for r in p.rows %}
+                <tr>
+                    <td>{{ r.line }}</td>
+                    <td><a href="/card/{{ r.card_id }}" target="_blank">{{ r.name }}</a> <span class="set-badge">{{ r.set_code }} #{{ r.collector_number }}</span></td>
+                    <td>{{ r.quantity }}</td>
+                    <td>{% if r.foil %}<span class="foil-badge">Foil</span>{% endif %}</td>
+                    <td>{{ r.condition }}</td>
+                    <td>{{ r.price }}</td>
+                    <td class="{% if r.guessed %}warn-text{% else %}dim-text{% endif %}">{{ r.matched_by }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if p.total_lots > p.rows.len() %}
+    <p class="hint">Showing the first {{ preview_limit }} of {{ p.total_lots }} entries; all of them will be imported.</p>
+    {% endif %}
+</section>
+{% endif %}
+{% endmatch %}
+{% endblock %}

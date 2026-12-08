@@ -31,6 +31,17 @@ enum Commands {
         #[arg(long)]
         status: bool,
     },
+    /// Import a collection CSV (ManaBox, Moxfield, Deckbox, own export, ...)
+    ImportCollection {
+        /// Path to the CSV file
+        path: std::path::PathBuf,
+        /// Delete the existing collection first
+        #[arg(long)]
+        replace: bool,
+        /// Only show what would be imported
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Check watchlist price alerts for the latest prices and push pending
     /// notifications (also runs automatically after `import`)
     Alerts {
@@ -96,6 +107,37 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 log::error!("Price alert check failed: {}", e);
             }
         }
+        Commands::ImportCollection { path, replace, dry_run } => {
+            db::run_migrations(&pool).await?;
+            let currency = currency::Currency::from_env()?;
+            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {}", path.display(), e))?;
+            let parsed = services::collection_import::parse_csv(&services::collection_import::decode(&bytes), currency)?;
+            println!("Format: {}, {} rows", parsed.source, parsed.rows.len());
+            let (matched, more_issues) = services::collection_import::resolve(&pool, parsed.rows).await?;
+            let mut issues = parsed.issues;
+            issues.extend(more_issues);
+            issues.sort_by_key(|i| i.line);
+            for i in &issues {
+                println!("  line {:>5} {:<8} {}", i.line, if i.skipped { "SKIPPED" } else { "note" }, i.message);
+            }
+            let lots: Vec<_> = matched.iter().map(services::collection_import::ImportLot::from).collect();
+            let guessed = matched.iter().filter(|m| m.kind.is_guess()).count();
+            println!(
+                "{} entries ({} cards) matched, {} with a guessed printing, {} rows skipped",
+                lots.len(),
+                lots.iter().map(|l| l.quantity as i64).sum::<i64>(),
+                guessed,
+                issues.iter().filter(|i| i.skipped).count()
+            );
+            if dry_run {
+                println!("Dry run: nothing saved.");
+            } else if lots.is_empty() {
+                println!("Nothing to import.");
+            } else {
+                let n = services::collection_import::save(&pool, &lots, replace).await?;
+                println!("{} {} entries.", if replace { "Replaced the collection with" } else { "Imported" }, n);
+            }
+        }
         Commands::Alerts { .. } => {
             db::run_migrations(&pool).await?;
             services::alerts::run(&pool).await?;
@@ -126,6 +168,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     .route("/watchlist/{id}/alerts", web::post().to(routes::watchlist::update_alerts))
                     .route("/collection", web::get().to(routes::collection::index))
                     .route("/collection/export.csv", web::get().to(routes::collection::export_csv))
+                    .route("/collection/import", web::get().to(routes::collection_import::page))
+                    .route("/collection/import", web::post().to(routes::collection_import::preview))
+                    .service(
+                        // The confirm form carries all matched entries as JSON.
+                        web::resource("/collection/import/confirm")
+                            .app_data(web::FormConfig::default().limit(routes::collection_import::MAX_UPLOAD_BYTES))
+                            .route(web::post().to(routes::collection_import::confirm)),
+                    )
                     .route("/collection/add/{card_id}", web::post().to(routes::collection::add))
                     .route("/collection/{id}/edit", web::get().to(routes::collection::edit_page))
                     .route("/collection/{id}/edit", web::post().to(routes::collection::update))

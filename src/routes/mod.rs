@@ -6,6 +6,7 @@ use uuid::Uuid;
 use crate::models::{Card, CardSearchResult, PriceMover, PricePoint};
 
 pub mod collection;
+pub mod collection_import;
 pub mod form;
 pub mod watchlist;
 

@@ -562,3 +562,31 @@ a.btn { display: inline-block; text-decoration: none; }
     border-top: 2px solid var(--accent);
 }
 .legend-line.dashed { border-top: 2px dashed #e0b84f; }
+
+/* ── Collection import ───────────────────────── */
+.notice {
+    padding: 0.7rem 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    margin-bottom: 1.5rem;
+    font-size: 0.85rem;
+}
+.notice-ok { border-color: rgba(34,197,94,0.4); color: var(--gain); }
+.notice-error { border-color: rgba(239,68,68,0.4); color: var(--loss); }
+.warn-text { color: #e0b84f; }
+.import-form textarea {
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.8rem;
+    text-transform: none;
+    letter-spacing: normal;
+}
+.import-form input[type=file] { color: var(--text); text-transform: none; }
+.confirm-form { flex-direction: column; align-items: flex-start; }
+.confirm-form label.checkbox { text-transform: none; font-size: 0.85rem; color: var(--text); padding: 0; }

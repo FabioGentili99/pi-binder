@@ -11,8 +11,12 @@
     </p>
 </section>
 
+{% if let Some(msg) = import_notice %}
+<p class="notice notice-ok">{{ msg }}</p>
+{% endif %}
+
 {% if lots.is_empty() %}
-<p class="empty-state">Your collection is empty. <a href="/search">Find a card</a> and use "Add to collection" on its page.</p>
+<p class="empty-state">Your collection is empty. <a href="/search">Find a card</a> and use "Add to collection" on its page, or <a href="/collection/import">import a CSV</a>.</p>
 {% else %}
 <div class="stats-row">
     <div class="stat-card">
@@ -52,7 +56,10 @@
 <section>
     <h2 class="section-title section-title-actions">
         <span>Cards</span>
-        <a href="/collection/export.csv" class="btn btn-small">Export CSV</a>
+        <span>
+            <a href="/collection/import" class="btn btn-small">Import CSV</a>
+            <a href="/collection/export.csv" class="btn btn-small">Export CSV</a>
+        </span>
     </h2>
     <div class="table-wrap">
         <table class="price-table">

@@ -20,6 +20,14 @@ struct CollectionTemplate {
     currency_symbol: &'static str,
     /// (date, value) points for the chart, oldest first.
     history: Vec<(String, String)>,
+    /// Banner after a CSV import.
+    import_notice: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct IndexQuery {
+    imported: Option<u64>,
+    replaced: Option<u8>,
 }
 
 #[derive(Template)]
@@ -93,7 +101,11 @@ fn html(body: String) -> HttpResponse {
     HttpResponse::Ok().content_type("text/html; charset=utf-8").body(body)
 }
 
-pub async fn index(pool: web::Data<PgPool>, currency: web::Data<Currency>) -> ActixResult<HttpResponse> {
+pub async fn index(
+    pool: web::Data<PgPool>,
+    currency: web::Data<Currency>,
+    query: web::Query<IndexQuery>,
+) -> ActixResult<HttpResponse> {
     let currency = **currency;
     let lots = collection::fetch_lots(&pool, currency, None)
         .await
@@ -108,6 +120,13 @@ pub async fn index(pool: web::Data<PgPool>, currency: web::Data<Currency>) -> Ac
         currency_code: currency.code(),
         currency_symbol: currency.symbol(),
         history: history.into_iter().map(|(d, v)| (d.to_string(), format!("{:.2}", v))).collect(),
+        import_notice: query.imported.map(|n| {
+            if query.replaced == Some(1) {
+                format!("Collection replaced with {} imported entries.", n)
+            } else {
+                format!("Imported {} entries.", n)
+            }
+        }),
     };
     Ok(html(tmpl.render().map_err(actix_web::error::ErrorInternalServerError)?))
 }

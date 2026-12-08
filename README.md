@@ -8,7 +8,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 - **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with a chart and 7-day moving average
 - **Card page extras** — all-time high/low, 7/30-day averages and 30-day change (USD + EUR), every printing with prices and copies owned, format legality, buy links for Cardmarket/TCGplayer
 - **Daily movers** — biggest price gainers and losers at a glance
-- **Collection tracking** — record owned cards (quantity, foil, condition, price paid), see current value, profit/loss and value over time in EUR or USD; CSV export
+- **Collection tracking** — record owned cards (quantity, foil, condition, price paid), see current value, profit/loss and value over time in EUR or USD; CSV import (ManaBox, Moxfield, Deckbox, …) and export
 - **Watchlist & price alerts** — watch cards and get notified (via [ntfy](https://ntfy.sh)) when a price crosses a target or moves sharply in a day
 - **Minimal footprint** — optimized for Raspberry Pi 3; the import streams the Scryfall bulk file card by card (~40MB peak RAM)
 - **No JavaScript frameworks** — pure HTML/CSS with a tiny inline canvas chart
@@ -18,7 +18,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 
 ```
 src/
-├── main.rs              # CLI entry: serve | import | migrate | alerts
+├── main.rs              # CLI entry: serve | import | migrate | alerts | import-collection
 ├── currency.rs          # USD/EUR selection for collection valuation
 ├── db/mod.rs            # Pool creation, embedded migrations (sqlx)
 ├── models/mod.rs        # DB models + Scryfall API types
@@ -26,12 +26,14 @@ src/
 │   ├── mod.rs           # Actix-web handlers (index, search, card, movers)
 │   ├── watchlist.rs     # Watchlist + alert rule handlers
 │   ├── collection.rs    # Collection handlers
+│   ├── collection_import.rs # CSV import upload / preview / confirm
 │   └── form.rs          # Shared form parsing / redirect helpers
 ├── services/
 │   ├── importer.rs      # Streaming Scryfall bulk data importer
 │   ├── alerts.rs        # Watchlist alert evaluation + ntfy notifications
 │   ├── collection.rs    # Collection valuation, profit/loss, value history, CSV
-│   └── card_page.rs     # Card page stats, moving average, printings, legality, buy links
+│   ├── card_page.rs     # Card page stats, moving average, printings, legality, buy links
+│   └── collection_import.rs # CSV parsing + matching rows to printings
 └── templates/           # Askama HTML templates
     ├── base.html
     ├── index.html
@@ -129,6 +131,8 @@ Edit `.env` (copied from `.env.example` during setup):
 | `rust_decimal` | Precise price arithmetic |
 | `clap` | CLI argument parsing |
 | `flate2` | Gzip decompression |
+| `csv` | Collection CSV import |
+| `actix-multipart` + `futures-util` | File uploads |
 | `dotenvy` | `.env` file loading |
 | `log` + `env_logger` | Logging |
 
@@ -150,6 +154,20 @@ Open a card and use **Add to collection** to record copies you own: quantity, fo
 - every entry with edit / remove, and **Export CSV**
 
 Prices come from Scryfall in the currency set by `COLLECTION_CURRENCY` (`EUR` = Cardmarket, `USD` = TCGplayer); foil entries use the foil price. Condition is recorded but does not adjust the price. Each entry remembers the currency it was bought in: if you switch `COLLECTION_CURRENCY` later, older entries are still valued in the new currency but left out of profit/loss rather than comparing euros to dollars.
+
+### Importing a CSV
+
+**Collection → Import CSV** accepts exports from ManaBox, Moxfield, Deckbox, this app's own export, or any spreadsheet with a header row (`,` `;` or tab separated; UTF-8 or Latin-1). Headers are matched loosely: a `Name` or `Scryfall ID` column is required; set, collector number, quantity, foil, condition, purchase price, currency, date and notes are picked up when present.
+
+Each row is matched to a printing by Scryfall ID, then set + collector number, then set + name, then name alone (the newest printing is picked and flagged as a guess). A preview lists what will be imported, guessed printings and skipped rows; you then choose to **add** to the collection or **replace** it.
+
+For big files on the Pi there is also a CLI:
+
+```bash
+./target/release/mtg-price-tracker import-collection ~/manabox.csv --dry-run   # preview only
+./target/release/mtg-price-tracker import-collection ~/manabox.csv             # add
+./target/release/mtg-price-tracker import-collection ~/manabox.csv --replace   # replace
+```
 
 ## Watchlist & price alerts
 
