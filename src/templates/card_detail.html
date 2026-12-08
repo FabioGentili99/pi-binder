@@ -66,6 +66,53 @@
     </div>
 </section>
 
+<section id="collection">
+    <h2 class="section-title">In your collection</h2>
+    {% if owned.is_empty() %}
+    <p class="hint">You don't own this printing yet.</p>
+    {% else %}
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead>
+                <tr><th>Qty</th><th>Finish</th><th>Cond.</th><th>Paid</th><th>Now</th><th>Value</th><th>P/L</th><th>Acquired</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for l in owned %}
+                <tr>
+                    <td>{{ l.quantity }}</td>
+                    <td>{% if l.foil %}<span class="foil-badge">Foil</span>{% else %}Non-foil{% endif %}</td>
+                    <td>{{ l.condition }}</td>
+                    <td>{{ l.paid }}</td>
+                    <td>{{ l.unit_price }}</td>
+                    <td>{{ l.value }}</td>
+                    <td class="{{ l.profit_class }}">{{ l.profit }} {{ l.profit_pct }}</td>
+                    <td>{{ l.acquired_on }}</td>
+                    <td class="row-actions"><a href="/collection/{{ l.id }}/edit" class="btn btn-small">Edit</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <details class="add-lot"{% if owned.is_empty() %} open{% endif %}>
+        <summary>+ Add to collection</summary>
+        <form action="/collection/add/{{ card.id }}" method="post" class="lot-form">
+            <label>Quantity <input type="number" name="quantity" value="1" min="1" max="100000" required></label>
+            <label class="checkbox"><input type="checkbox" name="foil" value="on"> Foil</label>
+            <label>Condition
+                <select name="condition">
+                    {% for c in conditions %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>Price paid per card ({{ currency_code }}) <input type="text" name="price" inputmode="decimal" placeholder="optional"></label>
+            <label>Acquired on <input type="date" name="acquired_on" value="{{ today }}"></label>
+            <label class="wide">Notes <input type="text" name="notes" maxlength="500" placeholder="optional"></label>
+            <button type="submit" class="btn btn-active">Add</button>
+        </form>
+    </details>
+</section>
+
 {% if prices.len() > 1 %}
 <section>
     <h2 class="section-title">Price History (USD)</h2>
@@ -110,86 +157,15 @@
 
 {% block scripts %}
 {% if prices.len() > 1 %}
+<script src="/static/chart.js"></script>
 <script>
-(function() {
-    const canvas = document.getElementById('priceChart');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    const data = [
-        {% for p in prices_reversed %}
-        {% if p.price_usd.is_some() %}
-        { date: '{{ p.recorded_at }}', value: {{ p.usd_value() }} },
-        {% endif %}
-        {% endfor %}
-    ];
-
-    if (data.length < 2) return;
-
-    const W = canvas.parentElement.clientWidth;
-    const H = 260;
-    canvas.width = W;
-    canvas.height = H;
-    const pad = { top: 20, right: 20, bottom: 40, left: 60 };
-
-    const vals = data.map(d => d.value);
-    const minV = Math.min(...vals) * 0.95;
-    const maxV = Math.max(...vals) * 1.05;
-    const rangeV = maxV - minV || 1;
-
-    function x(i) { return pad.left + (i / (data.length - 1)) * (W - pad.left - pad.right); }
-    function y(v) { return pad.top + (1 - (v - minV) / rangeV) * (H - pad.top - pad.bottom); }
-
-    ctx.strokeStyle = '#2a2a2a';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-        const gy = pad.top + (i / 4) * (H - pad.top - pad.bottom);
-        ctx.beginPath();
-        ctx.moveTo(pad.left, gy);
-        ctx.lineTo(W - pad.right, gy);
-        ctx.stroke();
-        const label = (maxV - (i / 4) * rangeV).toFixed(2);
-        ctx.fillStyle = '#888';
-        ctx.font = '11px monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText('$' + label, pad.left - 8, gy + 4);
-    }
-
-    ctx.fillStyle = '#888';
-    ctx.font = '10px monospace';
-    ctx.textAlign = 'center';
-    const step = Math.max(1, Math.floor(data.length / 6));
-    for (let i = 0; i < data.length; i += step) {
-        ctx.fillText(data[i].date, x(i), H - 8);
-    }
-    ctx.fillText(data[data.length - 1].date, x(data.length - 1), H - 8);
-
-    ctx.beginPath();
-    ctx.moveTo(x(0), y(data[0].value));
-    for (let i = 1; i < data.length; i++) ctx.lineTo(x(i), y(data[i].value));
-    ctx.lineTo(x(data.length - 1), H - pad.bottom);
-    ctx.lineTo(x(0), H - pad.bottom);
-    ctx.closePath();
-    const grad = ctx.createLinearGradient(0, pad.top, 0, H - pad.bottom);
-    grad.addColorStop(0, 'rgba(0,200,120,0.25)');
-    grad.addColorStop(1, 'rgba(0,200,120,0.02)');
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(x(0), y(data[0].value));
-    for (let i = 1; i < data.length; i++) ctx.lineTo(x(i), y(data[i].value));
-    ctx.strokeStyle = '#00c878';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    for (let i = 0; i < data.length; i++) {
-        ctx.beginPath();
-        ctx.arc(x(i), y(data[i].value), 3, 0, Math.PI * 2);
-        ctx.fillStyle = '#00c878';
-        ctx.fill();
-    }
-})();
+drawPriceChart('priceChart', [
+    {% for p in prices_reversed %}
+    {% if p.price_usd.is_some() %}
+    { date: '{{ p.recorded_at }}', value: {{ p.usd_value() }} },
+    {% endif %}
+    {% endfor %}
+], '$');
 </script>
 {% endif %}
 {% endblock %}

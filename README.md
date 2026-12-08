@@ -7,6 +7,7 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 - **Card search** — indexed substring search by card name, with typo-tolerant fallback ("lightening bolt" → Lightning Bolt)
 - **Price history** — daily USD/EUR/Foil/MTGO Tix snapshots with interactive chart
 - **Daily movers** — biggest price gainers and losers at a glance
+- **Collection tracking** — record owned cards (quantity, foil, condition, price paid), see current value, profit/loss and value over time in EUR or USD; CSV export
 - **Watchlist & price alerts** — watch cards and get notified (via [ntfy](https://ntfy.sh)) when a price crosses a target or moves sharply in a day
 - **Minimal footprint** — optimized for Raspberry Pi 3; the import streams the Scryfall bulk file card by card (~40MB peak RAM)
 - **No JavaScript frameworks** — pure HTML/CSS with a tiny inline canvas chart
@@ -16,29 +17,36 @@ A lightweight Magic: The Gathering card price history tracker built in Rust, des
 
 ```
 src/
-├── main.rs              # CLI entry: serve | import | migrate
+├── main.rs              # CLI entry: serve | import | migrate | alerts
+├── currency.rs          # USD/EUR selection for collection valuation
 ├── db/mod.rs            # Pool creation, embedded migrations (sqlx)
 ├── models/mod.rs        # DB models + Scryfall API types
 ├── routes/
 │   ├── mod.rs           # Actix-web handlers (index, search, card, movers)
-│   └── watchlist.rs     # Watchlist + alert rule handlers
+│   ├── watchlist.rs     # Watchlist + alert rule handlers
+│   ├── collection.rs    # Collection handlers
+│   └── form.rs          # Shared form parsing / redirect helpers
 ├── services/
 │   ├── importer.rs      # Streaming Scryfall bulk data importer
-│   └── alerts.rs        # Watchlist alert evaluation + ntfy notifications
+│   ├── alerts.rs        # Watchlist alert evaluation + ntfy notifications
+│   └── collection.rs    # Collection valuation, profit/loss, value history, CSV
 └── templates/           # Askama HTML templates
     ├── base.html
     ├── index.html
     ├── search.html
     ├── card_detail.html
     ├── movers.html
-    └── watchlist.html
+    ├── watchlist.html
+    ├── collection.html
+    └── collection_edit.html
 migrations/              # SQL schema files
 scripts/
 ├── setup.sh             # One-time RPi setup (postgres, rust, env)
 ├── mtg-daily-import.sh  # Cron script for daily data fetch
 └── mtg-tracker.service  # Systemd unit file
 static/
-└── style.css            # Dark minimal stylesheet
+├── style.css            # Dark minimal stylesheet
+└── chart.js             # Tiny canvas line chart (card + collection pages)
 ```
 
 ## Quick Start
@@ -100,6 +108,7 @@ Edit `.env` (copied from `.env.example` during setup):
 | `BIND_ADDRESS` | `0.0.0.0:8080` | Server listen address |
 | `RUST_LOG` | `info` | Log level |
 | `IMPORT_BATCH_SIZE` | `0` | Max cards per import (0 = all) |
+| `COLLECTION_CURRENCY` | `USD` | `USD` (TCGplayer prices) or `EUR` (Cardmarket prices) for collection value and purchase prices |
 | `NTFY_URL` | *(unset)* | ntfy topic URL for price alert push notifications, e.g. `https://ntfy.sh/<long-random-topic>`. Unset = alerts only shown on `/watchlist` |
 | `NTFY_TOKEN` | *(unset)* | Access token, if the ntfy topic is protected |
 | `PUBLIC_BASE_URL` | *(unset)* | e.g. `http://raspberrypi.local:8080`; tapping a notification opens the watchlist |
@@ -129,6 +138,16 @@ The project is structured for future deck-building features:
 2. **Routes**: Add new handler functions in `src/routes/` and wire them in `main.rs`.
 3. **Models**: Extend `src/models/mod.rs` with new structs.
 4. **Templates**: Add new `.html` files in `src/templates/`. The `base.html` navbar can be extended with new links.
+
+## Collection
+
+Open a card and use **Add to collection** to record copies you own: quantity, foil, condition, price paid per card and acquisition date. Each purchase is a separate entry ("lot"), so buying more copies later at a different price keeps profit/loss accurate. The `/collection` page shows:
+
+- current value, cost basis and unrealized profit/loss (over entries with a purchase price)
+- value over time: each entry counts from its acquisition date, at the price recorded on each day
+- every entry with edit / remove, and **Export CSV**
+
+Prices come from Scryfall in the currency set by `COLLECTION_CURRENCY` (`EUR` = Cardmarket, `USD` = TCGplayer); foil entries use the foil price. Condition is recorded but does not adjust the price. Each entry remembers the currency it was bought in: if you switch `COLLECTION_CURRENCY` later, older entries are still valued in the new currency but left out of profit/loss rather than comparing euros to dollars.
 
 ## Watchlist & price alerts
 

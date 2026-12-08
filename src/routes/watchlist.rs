@@ -1,9 +1,9 @@
-use actix_web::{http::header, web, HttpResponse, Result as ActixResult};
+use actix_web::{web, HttpResponse, Result as ActixResult};
 use askama::Template;
-use rust_decimal::Decimal;
 use sqlx::PgPool;
-use std::str::FromStr;
 use uuid::Uuid;
+
+use super::form::{bad_request, parse_optional_amount, safe_redirect, see_other};
 
 use crate::models::{PriceAlert, WatchlistEntry};
 use crate::services::alerts::ALERT_SELECT;
@@ -26,41 +26,6 @@ pub struct AlertForm {
 #[derive(serde::Deserialize)]
 pub struct RedirectForm {
     redirect: Option<String>,
-}
-
-fn see_other(location: &str) -> HttpResponse {
-    HttpResponse::SeeOther()
-        .insert_header((header::LOCATION, location.to_string()))
-        .finish()
-}
-
-/// Only allow same-site relative redirects ("/card/..."), never "//host".
-fn safe_redirect(target: Option<&str>, fallback: &str) -> String {
-    match target {
-        Some(t) if t.starts_with('/') && !t.starts_with("//") && !t.contains('\\') => t.to_string(),
-        _ => fallback.to_string(),
-    }
-}
-
-/// Parse an optional form number: empty -> None, otherwise a non-negative
-/// decimal (a leading "$" or trailing "%" is tolerated).
-fn parse_optional_amount(field: &str, value: &Option<String>) -> Result<Option<Decimal>, String> {
-    let raw = value.as_deref().unwrap_or("").trim().trim_start_matches('$').trim_end_matches('%').trim();
-    if raw.is_empty() {
-        return Ok(None);
-    }
-    let parsed = Decimal::from_str(&raw.replace(',', "."))
-        .map_err(|_| format!("{}: \"{}\" is not a number", field, raw))?;
-    if parsed.is_sign_negative() {
-        return Err(format!("{}: must not be negative", field));
-    }
-    Ok(Some(parsed.round_dp(2)))
-}
-
-fn bad_request(msg: &str) -> HttpResponse {
-    HttpResponse::BadRequest()
-        .content_type("text/plain; charset=utf-8")
-        .body(msg.to_string())
 }
 
 pub async fn index(pool: web::Data<PgPool>) -> ActixResult<HttpResponse> {
@@ -141,14 +106,15 @@ pub async fn add(pool: web::Data<PgPool>, path: web::Path<Uuid>) -> ActixResult<
 pub async fn remove(
     pool: web::Data<PgPool>,
     path: web::Path<Uuid>,
-    form: web::Form<RedirectForm>,
+    // Optional: the body only carries a redirect target.
+    form: Option<web::Form<RedirectForm>>,
 ) -> ActixResult<HttpResponse> {
     sqlx::query("DELETE FROM watchlist WHERE card_id = $1")
         .bind(path.into_inner())
         .execute(pool.get_ref())
         .await
         .map_err(actix_web::error::ErrorInternalServerError)?;
-    Ok(see_other(&safe_redirect(form.redirect.as_deref(), "/watchlist")))
+    Ok(see_other(&safe_redirect(form.as_ref().and_then(|f| f.redirect.as_deref()), "/watchlist")))
 }
 
 pub async fn update_alerts(
@@ -187,34 +153,4 @@ pub async fn update_alerts(
         return Ok(HttpResponse::NotFound().body("Card is not on the watchlist"));
     }
     Ok(see_other(&format!("/watchlist#card-{}", card_id)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn s(v: &str) -> Option<String> {
-        Some(v.to_string())
-    }
-
-    #[test]
-    fn parses_amounts() {
-        assert_eq!(parse_optional_amount("x", &None), Ok(None));
-        assert_eq!(parse_optional_amount("x", &s("  ")), Ok(None));
-        assert_eq!(parse_optional_amount("x", &s("$12.5")), Ok(Some(Decimal::new(1250, 2))));
-        assert_eq!(parse_optional_amount("x", &s("15%")), Ok(Some(Decimal::from(15))));
-        assert_eq!(parse_optional_amount("x", &s("3,99")), Ok(Some(Decimal::new(399, 2))));
-        assert_eq!(parse_optional_amount("x", &s("1.005")), Ok(Some(Decimal::new(100, 2))));
-        assert!(parse_optional_amount("x", &s("abc")).is_err());
-        assert!(parse_optional_amount("x", &s("-1")).is_err());
-    }
-
-    #[test]
-    fn redirects_only_to_local_paths() {
-        assert_eq!(safe_redirect(Some("/card/abc"), "/watchlist"), "/card/abc");
-        assert_eq!(safe_redirect(Some("//evil.example"), "/watchlist"), "/watchlist");
-        assert_eq!(safe_redirect(Some("https://evil.example"), "/watchlist"), "/watchlist");
-        assert_eq!(safe_redirect(Some("/\\evil.example"), "/watchlist"), "/watchlist");
-        assert_eq!(safe_redirect(None, "/watchlist"), "/watchlist");
-    }
 }

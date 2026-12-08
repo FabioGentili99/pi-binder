@@ -1,3 +1,4 @@
+mod currency;
 mod db;
 mod models;
 mod routes;
@@ -103,6 +104,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             // Ensure tables exist before serving
             db::run_migrations(&pool).await?;
 
+            let currency = currency::Currency::from_env()?;
+            log::info!("Collection currency: {}", currency.code());
+
             let bind = std::env::var("BIND_ADDRESS")
                 .unwrap_or_else(|_| "0.0.0.0:8080".into());
 
@@ -111,6 +115,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             HttpServer::new(move || {
                 App::new()
                     .app_data(web::Data::new(pool.clone()))
+                    .app_data(web::Data::new(currency))
                     .route("/", web::get().to(routes::index))
                     .route("/search", web::get().to(routes::search))
                     .route("/card/{id}", web::get().to(routes::card_detail))
@@ -119,6 +124,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     .route("/watchlist/{id}/add", web::post().to(routes::watchlist::add))
                     .route("/watchlist/{id}/remove", web::post().to(routes::watchlist::remove))
                     .route("/watchlist/{id}/alerts", web::post().to(routes::watchlist::update_alerts))
+                    .route("/collection", web::get().to(routes::collection::index))
+                    .route("/collection/export.csv", web::get().to(routes::collection::export_csv))
+                    .route("/collection/add/{card_id}", web::post().to(routes::collection::add))
+                    .route("/collection/{id}/edit", web::get().to(routes::collection::edit_page))
+                    .route("/collection/{id}/edit", web::post().to(routes::collection::update))
+                    .route("/collection/{id}/delete", web::post().to(routes::collection::delete))
                     .service(Files::new("/static", "static").show_files_listing())
             })
             .workers(2) // Keep low for RPi 3

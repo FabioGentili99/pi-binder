@@ -5,7 +5,12 @@ use uuid::Uuid;
 
 use crate::models::{Card, CardSearchResult, PriceMover, PricePoint};
 
+pub mod collection;
+pub mod form;
 pub mod watchlist;
+
+use crate::currency::Currency;
+use crate::services::collection::{fetch_lots, LotView, CONDITIONS};
 
 // ── Template structs ──────────────────────────────────────────────
 
@@ -36,6 +41,10 @@ struct CardDetailTemplate {
     prices: Vec<PricePoint>,
     prices_reversed: Vec<PricePoint>,
     watching: bool,
+    owned: Vec<LotView>,
+    currency_code: &'static str,
+    conditions: &'static [&'static str],
+    today: String,
 }
 
 #[derive(Template)]
@@ -191,6 +200,7 @@ pub async fn search(
 
 pub async fn card_detail(
     pool: web::Data<PgPool>,
+    currency: web::Data<Currency>,
     path: web::Path<Uuid>,
 ) -> ActixResult<HttpResponse> {
     let card_id = path.into_inner();
@@ -228,11 +238,23 @@ pub async fn card_detail(
         .await
         .unwrap_or(false);
 
+    let currency = **currency;
+    let owned = fetch_lots(pool.get_ref(), currency, Some(card_id))
+        .await
+        .unwrap_or_default()
+        .iter()
+        .map(|l| LotView::new(l, currency))
+        .collect();
+
     let tmpl = CardDetailTemplate {
         card,
         prices,
         prices_reversed,
         watching,
+        owned,
+        currency_code: currency.code(),
+        conditions: &CONDITIONS,
+        today: chrono::Local::now().format("%Y-%m-%d").to_string(),
     };
 
     Ok(HttpResponse::Ok()

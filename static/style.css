@@ -453,6 +453,70 @@ code {
     border-radius: 3px;
 }
 
+/* ── Collection ──────────────────────────────── */
+.foil-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 3px;
+    margin-left: 0.3rem;
+    color: #000;
+    background: linear-gradient(90deg, #f0c27b, #a1e3d8, #c3a6ff);
+}
+.section-title-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+a.btn { display: inline-block; text-decoration: none; }
+.add-lot { margin-top: 1rem; }
+.add-lot summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-size: 0.85rem;
+    margin-bottom: 0.8rem;
+}
+.lot-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.8rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+}
+.lot-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.lot-form label.checkbox {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    padding-bottom: 0.45rem;
+}
+.lot-form label.wide { flex: 1 1 100%; }
+.lot-form input:not([type=checkbox]),
+.lot-form select {
+    padding: 0.4rem 0.6rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.85rem;
+    min-width: 7rem;
+}
+.lot-form input[type=number] { width: 6rem; min-width: 0; }
+.lot-form input:focus, .lot-form select:focus { outline: none; border-color: var(--accent); }
+.lot-form input[type=date] { color-scheme: dark; }
+
 /* ── Footer ───────────────────────────────────── */
 .footer {
     text-align: center;

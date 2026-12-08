@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Collection — MTG Price Tracker{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Collection</h1>
+    <p class="subtitle">
+        Valued at the latest {{ currency_code }} prices{% if currency_code == "EUR" %} (Cardmarket){% else %} (TCGplayer){% endif %}, using the foil price for foil cards.
+        Condition is recorded but not used to adjust prices.
+    </p>
+</section>
+
+{% if lots.is_empty() %}
+<p class="empty-state">Your collection is empty. <a href="/search">Find a card</a> and use "Add to collection" on its page.</p>
+{% else %}
+<div class="stats-row">
+    <div class="stat-card">
+        <span class="stat-value">{{ summary.value }}</span>
+        <span class="stat-label">Current value</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ summary.cost }}</span>
+        <span class="stat-label">Cost basis</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value {{ summary.profit_class }}">{{ summary.profit }}</span>
+        <span class="stat-label">Profit / loss {{ summary.profit_pct }}</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ summary.cards }}</span>
+        <span class="stat-label">Cards · {{ summary.printings }} printings</span>
+    </div>
+</div>
+{% if summary.lots_without_cost > 0 || summary.unpriced_lots > 0 %}
+<p class="hint">
+    {% if summary.lots_without_cost > 0 %}{{ summary.lots_without_cost }} lot(s) without a purchase price in {{ currency_code }} are left out of cost and profit/loss. {% endif %}
+    {% if summary.unpriced_lots > 0 %}{{ summary.unpriced_lots }} lot(s) have no current {{ currency_code }} price.{% endif %}
+</p>
+{% endif %}
+
+{% if history.len() > 1 %}
+<section>
+    <h2 class="section-title">Value over time ({{ currency_code }})</h2>
+    <div class="chart-container">
+        <canvas id="valueChart"></canvas>
+    </div>
+    <p class="hint">Each lot counts from its "acquired on" date, at the price recorded on each day.</p>
+</section>
+{% endif %}
+
+<section>
+    <h2 class="section-title section-title-actions">
+        <span>Cards</span>
+        <a href="/collection/export.csv" class="btn btn-small">Export CSV</a>
+    </h2>
+    <div class="table-wrap">
+        <table class="price-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Card</th>
+                    <th>Qty</th>
+                    <th>Cond.</th>
+                    <th>Paid</th>
+                    <th>Now</th>
+                    <th>Value</th>
+                    <th>P/L</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in lots %}
+                <tr>
+                    <td>
+                        {% if l.image_uri.is_some() %}
+                        <img src="{{ l.image_uri.as_deref().unwrap_or_default() }}" alt="" class="table-thumb">
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="/card/{{ l.card_id }}">{{ l.name }}</a>
+                        <span class="set-badge">{{ l.set_code }} #{{ l.collector_number }}</span>
+                        {% if l.foil %}<span class="foil-badge">Foil</span>{% endif %}
+                        {% if !l.notes.is_empty() %}<span class="type-line">{{ l.notes }}</span>{% endif %}
+                    </td>
+                    <td>{{ l.quantity }}</td>
+                    <td>{{ l.condition }}</td>
+                    <td title="{% if !l.acquired_on.is_empty() %}Acquired {{ l.acquired_on }}{% endif %}">{{ l.paid }}</td>
+                    <td title="{{ l.price_date }}">{{ l.unit_price }}</td>
+                    <td>{{ l.value }}</td>
+                    <td class="{{ l.profit_class }}">{{ l.profit }}{% if !l.profit_pct.is_empty() %}<br><small>{{ l.profit_pct }}</small>{% endif %}</td>
+                    <td class="row-actions">
+                        <a href="/collection/{{ l.id }}/edit" class="btn btn-small">Edit</a>
+                        <form action="/collection/{{ l.id }}/delete" method="post" onsubmit="return confirm('Remove this entry from your collection?')">
+                            <button type="submit" class="btn btn-small btn-ghost" title="Remove">✕</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if history.len() > 1 %}
+<script src="/static/chart.js"></script>
+<script>
+drawPriceChart('valueChart', [
+    {% for (date, value) in history %}
+    { date: '{{ date }}', value: {{ value }} },
+    {% endfor %}
+], '{{ currency_symbol }}');
+</script>
+{% endif %}
+{% endblock %}

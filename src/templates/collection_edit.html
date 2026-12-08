@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ lot.name }} — Collection{% endblock %}
+
+{% block content %}
+<section>
+    <h1>Edit collection entry</h1>
+    <p class="subtitle">
+        <a href="/card/{{ lot.card_id }}">{{ lot.name }}</a>
+        <span class="set-badge">{{ lot.set_code }} #{{ lot.collector_number }}</span>
+    </p>
+
+    <form action="/collection/{{ lot.id }}/edit" method="post" class="lot-form">
+        <input type="hidden" name="redirect" value="/collection">
+        <label>Quantity <input type="number" name="quantity" value="{{ lot.quantity }}" min="1" max="100000" required></label>
+        <label class="checkbox"><input type="checkbox" name="foil" value="on"{% if lot.foil %} checked{% endif %}> Foil</label>
+        <label>Condition
+            <select name="condition">
+                {% for c in conditions %}
+                <option value="{{ c }}"{% if *c == lot.condition.as_str() %} selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Price paid per card ({{ purchase_currency }}) <input type="text" name="price" value="{{ paid_input }}" inputmode="decimal" placeholder="optional"></label>
+        <label>Acquired on <input type="date" name="acquired_on" value="{{ lot.acquired_on }}"></label>
+        <label class="wide">Notes <input type="text" name="notes" value="{{ lot.notes }}" maxlength="500" placeholder="optional"></label>
+        <button type="submit" class="btn btn-active">Save</button>
+        <a href="/collection" class="btn">Cancel</a>
+    </form>
+    {% if lot.other_currency.is_some() %}
+    <p class="hint">This entry was bought in {{ purchase_currency }}, which differs from the collection currency, so it is left out of profit/loss.</p>
+    {% endif %}
+</section>
+
+<section>
+    <form action="/collection/{{ lot.id }}/delete" method="post" onsubmit="return confirm('Remove this entry from your collection?')">
+        <button type="submit" class="btn btn-ghost">Remove from collection</button>
+    </form>
+</section>
+{% endblock %}
