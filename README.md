@@ -212,4 +212,4 @@ Card data provided by [Scryfall](https://scryfall.com). Not affiliated with Wiza
 
 ## License
 
-MIT
+[MIT](LICENSE)
